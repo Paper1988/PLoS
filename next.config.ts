@@ -1,12 +1,15 @@
 import type { NextConfig } from "next";
 
+const isTauri = process.env.TAURI_BUILD === "true";
+
 const nextConfig: NextConfig = {
-  /* config options here */
   experimental: {
     agentFeedback: true,
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+
+  cacheComponents: !isTauri,
+  partialPrefetching: !isTauri,
+
   turbopack: {
     rules: {
       "*.css": {
@@ -15,6 +18,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+
+  ...(isTauri && {
+    output: "export",
+    images: {
+      unoptimized: true,
+    },
+  }),
 };
 
 export default nextConfig;

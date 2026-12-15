@@ -1,5 +1,6 @@
 "use client";
 
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { exportBackup, previewBackup, restoreBackup } from "./backup";
@@ -15,10 +16,18 @@ export function BackupPanel() {
   const [error, setError] = useState("");
   const summary = preview?.data.summary;
 
-  function download() {
+  const [saved, setSaved] = useState(false);
+
+  async function download() {
+    setSaved(false);
     setError("");
     try {
       const text = exportBackup(window.localStorage);
+      if (isTauri()) {
+        setLoading(true);
+        setSaved(await invoke<boolean>("save_backup", { text }));
+        return;
+      }
       const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
       const link = document.createElement("a");
       link.href = url;
@@ -26,18 +35,33 @@ export function BackupPanel() {
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      setError("No readable data to export. Check your saved data and try again.");
+      setError("Could not export backup. Check your saved data and choose a writable .plos file.");
+    } finally {
+      setLoading(false);
     }
   }
 
-  async function inspect(file: File) {
+  async function chooseFile() {
+    if (isTauri()) {
+      await inspect();
+    } else {
+      input.current?.click();
+    }
+  }
+
+  async function inspect(file?: File) {
+    setSaved(false);
     setPreview(null);
     setError("");
     setLoading(true);
     try {
-      if (!file.name.toLowerCase().endsWith(".plos")) throw new Error();
-      const text = await file.text();
-      setPreview({ name: file.name, text, data: previewBackup(text) });
+      const selected = file
+        ? [file.name, await file.text()]
+        : await invoke<[string, string] | null>("open_backup");
+      if (!selected) return;
+      const [name, text] = selected;
+      if (!name.toLowerCase().endsWith(".plos")) throw new Error();
+      setPreview({ name, text, data: previewBackup(text) });
     } catch {
       setError("Choose a valid .plos backup created by a supported version of PLōS.");
     } finally {
@@ -63,9 +87,9 @@ export function BackupPanel() {
         A running timer is saved as paused.
       </p>
       <div className="flex flex-wrap gap-3">
-        <button className={button} onClick={download}><Download size={16} />Export backup</button>
-        <button className={button} disabled={loading} onClick={() => input.current?.click()}>
-          <Upload size={16} />{loading ? "Reading file…" : "Import backup"}
+        <button className={button} disabled={loading} onClick={download}><Download size={16} />Export backup</button>
+        <button className={button} disabled={loading} onClick={chooseFile}>
+          <Upload size={16} />Import backup
         </button>
         <input ref={input} type="file" hidden accept=".plos" onChange={event => {
           const file = event.target.files?.[0];
@@ -102,6 +126,7 @@ export function BackupPanel() {
           </div>
         </div>
       )}
+      {saved && <p role="status" className="text-sm text-muted">Backup saved.</p>}
       {error && <p role="alert" className="text-sm form-error">{error}</p>}
     </section>
   );
