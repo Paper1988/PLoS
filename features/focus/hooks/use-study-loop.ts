@@ -23,6 +23,7 @@ export function useStudyLoop(config?: LoopConfig) {
     isCompleted: state.status === "completed",
     updateSettings: store.updateSettings,
     start: store.start,
+    startPlanned: store.startPlanned,
     selectPhase: store.selectPhase,
     pause: store.pause,
     resume: store.resume,

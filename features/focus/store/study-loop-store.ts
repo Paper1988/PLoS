@@ -4,7 +4,7 @@ import {
   createInitialState,
   getRemainingTime,
   pause,
-  reset,
+  DEFAULT_LOOP_CONFIG,
   resume,
   selectPhase,
   start,
@@ -14,7 +14,7 @@ import {
 } from "../engine";
 import { loadLoopState, saveLoopState } from "../storage/loop-storage";
 
-import { saveHistoryRecord, type LoopCompletion, type CompletedSession, type FocusSession, type SessionSubject } from "../storage/session-history";
+import { readHistory, saveHistoryRecord, type LoopCompletion, type CompletedSession, type FocusSession, type SessionSubject } from "../storage/session-history";
 
 export function createStudyLoopStore(config?: LoopConfig, sound = createCompletionSound()) {
   const initialState = createInitialState(config);
@@ -77,7 +77,7 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
         completedAt: previous.deadline,
       });
     }
-    if (previous.status === "running" && previous.deadline !== null && !previous.skippedPhase && state.status === "completed") {
+    if (previous.status === "running" && previous.deadline !== null && !previous.skippedPhase && !session?.plannedSessionId && state.status === "completed") {
       const id = session?.id ?? `legacy-${previous.deadline}-${previous.phaseIndex}`;
       pending.push({ id, completedAt: previous.deadline });
     }
@@ -165,6 +165,30 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
       return null;
     },
     start: (subject: SessionSubject | null = null) => transition(start, subject),
+    startPlanned: (planId: string, subject: SessionSubject, minutes: number): string | null => {
+      const duration = minutes * 60_000;
+      if (!snapshot.isHydrated || !Number.isSafeInteger(duration) || duration <= 0) {
+        return "This session could not be started.";
+      }
+      updateClock();
+      const history = readHistory();
+      if (!history || pending.length) return "Your session history could not be accessed.";
+      if (history.sessions.some(item => item.plannedSessionId === planId)) return "This session is already complete.";
+      if (session?.plannedSessionId === planId) return null;
+
+      const now = Date.now();
+      const single = createInitialState({
+        ...DEFAULT_LOOP_CONFIG, focusDuration: duration, repetitions: 1, includeFinalBreak: false,
+      });
+      const state = start(single, now);
+      const planned = { id: `plan-${planId}`, subject, plannedSessionId: planId };
+      // Commit the replacement before discarding the current timer in memory.
+      if (!saveLoopState(state, planned)) return "Your scheduled timer could not be saved.";
+      session = planned;
+      prepareSound();
+      publish(state, now, false);
+      return null;
+    },
     selectPhase: (index: number) => {
       updateClock();
       transition(state => selectPhase(state, index));
@@ -172,7 +196,7 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
     pause: () => transition(pause),
     resume: () => transition(resume),
     reset: () => {
-      if (snapshot.state.status !== "idle") transition(state => nextConfig ? createInitialState(nextConfig) : reset(state));
+      if (snapshot.state.status !== "idle") transition(() => createInitialState(nextConfig));
     },
   };
 }

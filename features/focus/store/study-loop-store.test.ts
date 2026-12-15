@@ -182,6 +182,42 @@ describe("Study Loop store", () => {
     finish();
   });
 
+  it("restores and completes a scheduled focus once without counting a study loop", () => {
+    const store = createStudyLoopStore(config);
+    const leave = store.subscribe(vi.fn());
+    store.start();
+    expect(store.startPlanned("p1", { id: "art", name: "Art" }, 1)).toBeNull();
+    store.pause();
+    store.resume();
+    const running = data.get("plos:study-loop")!;
+    leave();
+    vi.setSystemTime(70_000);
+    for (let i = 0; i < 2; i++) {
+      data.set("plos:study-loop", running);
+      const restored = createStudyLoopStore(config);
+      const finish = restored.subscribe(vi.fn());
+      expect(restored.getSnapshot().state.status).toBe("completed");
+      expect(restored.startPlanned("p1", { id: "art", name: "Art" }, 1)).toBeTruthy();
+      restored.reset();
+      expect(restored.getSnapshot().state.phases[0].duration).toBe(config.focusDuration);
+      finish();
+    }
+    expect(readHistory()).toMatchObject({ sessions: [{ plannedSessionId: "p1", duration: 60000, subject: { id: "art" } }], loopEnds: [] });
+    expect(readHistory()?.sessions).toHaveLength(1);
+  });
+
+  it("preserves the existing timer if a replacement cannot be saved", () => {
+    const store = createStudyLoopStore(config);
+    const leave = store.subscribe(vi.fn());
+    store.start();
+    const running = store.getSnapshot().state;
+    storage.setItem.mockImplementationOnce(() => { throw Error("Quota exceeded"); });
+    expect(store.startPlanned("p2", { id: "art", name: "Art" }, 5)).toBeTruthy();
+    expect(store.getSnapshot().state).toBe(running);
+    expect(readHistory()?.sessions).toHaveLength(0);
+    leave();
+  });
+
   it("reports storage failures while keeping actions usable and clears the error on success", () => {
     storage.getItem.mockImplementationOnce(() => { throw Error("Access denied"); });
     const store = createStudyLoopStore(config);

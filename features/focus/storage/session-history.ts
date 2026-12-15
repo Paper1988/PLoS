@@ -4,6 +4,7 @@ export interface SessionSubject {
 }
 
 export interface FocusSession {
+  readonly plannedSessionId?: string;
   readonly id: string;
   readonly subject: SessionSubject | null;
 }
@@ -31,6 +32,7 @@ export function isFocusSession(value: unknown): value is FocusSession {
   if (!value || typeof value !== "object") return false;
   const session = value as FocusSession;
   return typeof session.id === "string" && session.id.length > 0 &&
+    (session.plannedSessionId === undefined || typeof session.plannedSessionId === "string") &&
     (session.subject === null || (typeof session.subject?.id === "string" &&
       typeof session.subject.name === "string"));
 }

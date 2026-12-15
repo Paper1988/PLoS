@@ -1,9 +1,12 @@
 "use client";
 
 import { SchedulePickers } from "./schedule-pickers";
+import { useRouter } from "next/navigation";
+import { useStudyLoopContext } from "../../focus/providers/study-loop-provider";
+import { createHistoryStore } from "../../focus/storage/session-history";
 import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { localDay, subscribeDay } from "../../goals/daily-goal";
 import { useSubjects } from "../../subjects/hooks/use-subjects";
 import type { Subject } from "../../subjects/storage/subject-storage";
@@ -68,12 +71,28 @@ function SessionForm({ subjects, day, editing, onFinish }: {
 export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
   const [store] = useState(createPlanStore);
   const sessions = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
+  const router = useRouter();
+  const timer = useStudyLoopContext();
+  const [historyStore] = useState(createHistoryStore);
+  const history = useSyncExternalStore(historyStore.subscribe, historyStore.getSnapshot, historyStore.getServerSnapshot);
+  const completedIds = useMemo(() => new Set(history?.sessions.map(item => item.plannedSessionId)), [history]);
   const day = useSyncExternalStore(subscribeDay, localDay, serverDay);
   const subjects = useSubjects();
   const [editing, setEditing] = useState<PlannedSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const formArea = useRef<HTMLDivElement>(null);
   const visible = todayOnly ? sessions?.filter(session => session.day === day) : sessions;
+
+  function startFocus(plan: PlannedSession, name: string) {
+    if (timer.session?.plannedSessionId !== plan.id) {
+      const inProgress = timer.state.status !== "idle" && timer.state.status !== "completed";
+      if (inProgress && !window.confirm(`Replace your current timer with ${name} (${plan.minutes} min)? Unfinished time in the current phase will be discarded.`)) return;
+      const message = timer.startPlanned(plan.id, { id: plan.subjectId, name }, plan.minutes);
+      setError(message);
+      if (message) return;
+    }
+    router.push("/focus");
+  }
 
   function edit(session: PlannedSession) {
     setEditing(session);
@@ -105,6 +124,7 @@ export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
         {todayOnly && <Link href="/planner" className="text-sm underline underline-offset-4">Open planner</Link>}
       </div>
       {error && <p role="alert" className="text-sm form-error">{error}</p>}
+      {history === null && <p role="alert">Session completion history could not be read.</p>}
       {sessions === null ? <p role="alert">Your study plan could not be read on this device.</p>
         : !visible || !day ? <p role="status">Loading plan…</p>
         : visible.length === 0 ? <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
@@ -113,6 +133,8 @@ export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
         : <ol className="divide-y divide-border rounded-xl border border-border bg-surface">
             {visible.map(session => {
               const name = subjects?.find(subject => subject.id === session.subjectId)?.name ?? session.subjectName;
+              const completed = completedIds.has(session.id);
+              const active = timer.session?.plannedSessionId === session.id;
               return (
                 <li key={session.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                   <time dateTime={`${session.day}T${session.time}`} className="rounded-lg bg-primary/20 px-3 py-2 text-sm tabular-nums">{session.time}</time>
@@ -120,8 +142,14 @@ export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
                     <p className="wrap-anywhere font-medium">{name}</p>
                     <p className="text-xs text-muted">{!todayOnly && `${session.day} · `}{session.minutes} min</p>
                   </div>
+                  {completed && <span className="text-sm font-medium">Completed</span>}
+                  {todayOnly && !completed && <button type="button" disabled={!timer.isHydrated || !history}
+                    onClick={() => startFocus(session, name)}
+                    className="rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-background disabled:opacity-50">
+                    {active ? "Return to focus" : "Start focus"}
+                  </button>}
                   {!todayOnly && <>
-                    <button type="button" aria-label={`Edit ${name} at ${session.time}`} className={iconButton} onClick={() => edit(session)}><Pencil size={16} /></button>
+                    <button type="button" disabled={active || completed} aria-label={`Edit ${name} at ${session.time}`} className={iconButton} onClick={() => edit(session)}><Pencil size={16} /></button>
                     <button type="button" aria-label={`Remove ${name} at ${session.time}`} className={iconButton} onClick={() => remove(session, name)}><Trash2 size={16} /></button>
                   </>}
                 </li>
