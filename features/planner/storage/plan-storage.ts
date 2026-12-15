@@ -1,3 +1,5 @@
+import { validPhases } from "../recommendation";
+import type { StudyPhase } from "../../focus/engine";
 import { localDay } from "../../goals/daily-goal";
 import { parseSubjects, readSubjects } from "../../subjects/storage/subject-storage";
 
@@ -8,9 +10,10 @@ export interface PlannedSession {
   day: string;
   time: string;
   minutes: number;
+  phases?: readonly StudyPhase[];
 }
 
-type Details = Pick<PlannedSession, "subjectId" | "day" | "time" | "minutes">;
+type Details = Pick<PlannedSession, "subjectId" | "day" | "time" | "minutes" | "phases">;
 const PREFIX = "plos:planned-session:v1:";
 const CHANGED = "plos:planned-session-changed";
 
@@ -19,7 +22,8 @@ function validDetails(details: Details) {
     /^\d{4}-\d{2}-\d{2}$/.test(details.day) &&
     localDay(new Date(details.day + "T12:00:00")) === details.day &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(details.time) &&
-    Number.isSafeInteger(details.minutes) && details.minutes > 0;
+    Number.isSafeInteger(details.minutes) && details.minutes > 0 &&
+    (details.phases === undefined || validPhases(details.phases, details.minutes));
 }
 
 export function readPlan(): PlannedSession[] | null {

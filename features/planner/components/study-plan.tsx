@@ -4,6 +4,7 @@ import { SchedulePickers } from "./schedule-pickers";
 import { useRouter } from "next/navigation";
 import { useStudyLoopContext } from "../../focus/providers/study-loop-provider";
 import { createHistoryStore } from "../../focus/storage/session-history";
+import { describePhases, recommendPhases } from "../recommendation";
 import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -24,6 +25,11 @@ function SessionForm({ subjects, day, editing, onFinish }: {
 }) {
   const [error, setError] = useState<string | null>(null);
 
+  const { settings } = useStudyLoopContext();
+  const [minutes, setMinutes] = useState(String(editing?.minutes ?? settings.focusMinutes));
+  const [useBreaks, setUseBreaks] = useState(editing ? !!editing.phases : true);
+  const phases = editing?.phases && Number(minutes) === editing.minutes
+    ? editing.phases : recommendPhases(Number(minutes), settings);
   const [selectedDay, setSelectedDay] = useState(editing?.day ?? day);
   const [selectedTime, setSelectedTime] = useState(editing?.time ?? "");
 
@@ -33,13 +39,15 @@ function SessionForm({ subjects, day, editing, onFinish }: {
     const fields = new FormData(form);
     const message = saveSession({
       subjectId: String(fields.get("subject")), day: selectedDay,
-      time: selectedTime, minutes: Number(fields.get("minutes")),
+      time: selectedTime, minutes: Number(minutes), phases: useBreaks ? phases : undefined,
     }, editing?.id);
     setError(message);
     if (!message) {
       form.reset();
       setSelectedDay(day);
       setSelectedTime("");
+      setMinutes(String(settings.focusMinutes));
+      setUseBreaks(true);
       onFinish();
     }
   }
@@ -56,9 +64,17 @@ function SessionForm({ subjects, day, editing, onFinish }: {
       <div className="grid gap-4 sm:grid-cols-3">
         <SchedulePickers day={selectedDay} time={selectedTime} onDay={setSelectedDay} onTime={setSelectedTime} />
         <label className="min-w-0 text-sm font-medium">Duration (minutes)
-          <input className={field} type="number" name="minutes" min="1" step="1" required defaultValue={editing?.minutes ?? 50} />
+          <input className={field} type="number" name="minutes" min="1" step="1" required value={minutes} onChange={event => setMinutes(event.target.value)} />
         </label>
       </div>
+      {phases.length > 0 && <fieldset className="space-y-2 rounded-xl border border-border p-4 text-sm">
+        <legend className="px-1 font-medium">Session structure</legend>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={useBreaks} onChange={event => setUseBreaks(event.target.checked)} />
+          Use recommended focus and break intervals
+        </label>
+        <p aria-live="polite" className="text-muted">{useBreaks ? describePhases(phases) : `${minutes} min focus`}</p>
+      </fieldset>}
       <div className="flex gap-3">
         <button className="rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background">{editing ? "Save changes" : "Schedule session"}</button>
         {editing && <button type="button" onClick={onFinish} className="rounded-lg px-3 text-sm">Cancel</button>}
@@ -87,7 +103,7 @@ export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
     if (timer.session?.plannedSessionId !== plan.id) {
       const inProgress = timer.state.status !== "idle" && timer.state.status !== "completed";
       if (inProgress && !window.confirm(`Replace your current timer with ${name} (${plan.minutes} min)? Unfinished time in the current phase will be discarded.`)) return;
-      const message = timer.startPlanned(plan.id, { id: plan.subjectId, name }, plan.minutes);
+      const message = timer.startPlanned(plan.id, { id: plan.subjectId, name }, plan.minutes, plan.phases);
       setError(message);
       if (message) return;
     }
@@ -141,6 +157,7 @@ export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
                   <div className="min-w-0 flex-1">
                     <p className="wrap-anywhere font-medium">{name}</p>
                     <p className="text-xs text-muted">{!todayOnly && `${session.day} · `}{session.minutes} min</p>
+                    {session.phases && session.phases.length > 1 && <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Session structure</summary><p className="mt-1">{describePhases(session.phases)}</p></details>}
                   </div>
                   {completed && <span className="text-sm font-medium">Completed</span>}
                   {todayOnly && !completed && <button type="button" disabled={!timer.isHydrated || !history}

@@ -1,3 +1,4 @@
+import { validPhases } from "../../planner/recommendation";
 import { createCompletionSound } from "./completion-sound";
 import { defaults, loadTimerSettings, saveTimerSettings, loopConfig, validSettings, type TimerSettings } from "../storage/timer-settings";
 import {
@@ -9,6 +10,7 @@ import {
   selectPhase,
   start,
   tick,
+  type StudyPhase,
   type LoopConfig,
   type LoopState,
 } from "../engine";
@@ -73,6 +75,8 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
       // Old saves have no session ID. Replaying the same expired deadline must be idempotent.
       pending.push({
         ...(session ?? { id: `legacy-${previous.deadline}-${previous.phaseIndex}`, subject: null }),
+        // Only the last fully earned focus marks the whole plan complete.
+        plannedSessionId: state.status === "completed" && !previous.skippedPhase ? session?.plannedSessionId : undefined,
         duration: phase.duration,
         completedAt: previous.deadline,
       });
@@ -82,7 +86,11 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
       pending.push({ id, completedAt: previous.deadline });
     }
     const finalPhase = previous.phaseIndex === previous.phases.length - 1;
-    if (state.status === "running" && (phase.type === "focus" || finalPhase) && !session) {
+    if (session?.plannedSessionId && state.status !== "idle" && state.status !== "completed") {
+      if (state.status === "running" && previous.status === "ready") {
+        session = { ...session, id: crypto.randomUUID() };
+      }
+    } else if (state.status === "running" && (phase.type === "focus" || finalPhase) && !session) {
       session = { id: crypto.randomUUID(), subject };
     } else if (state.status !== "running" && state.status !== "paused") {
       session = null;
@@ -165,9 +173,10 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
       return null;
     },
     start: (subject: SessionSubject | null = null) => transition(start, subject),
-    startPlanned: (planId: string, subject: SessionSubject, minutes: number): string | null => {
+    startPlanned: (planId: string, subject: SessionSubject, minutes: number, phases?: readonly StudyPhase[]): string | null => {
       const duration = minutes * 60_000;
-      if (!snapshot.isHydrated || !Number.isSafeInteger(duration) || duration <= 0) {
+      if (!snapshot.isHydrated || !Number.isSafeInteger(duration) || duration <= 0 ||
+          (phases !== undefined && !validPhases(phases, minutes))) {
         return "This session could not be started.";
       }
       updateClock();
@@ -180,8 +189,8 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
       const single = createInitialState({
         ...DEFAULT_LOOP_CONFIG, focusDuration: duration, repetitions: 1, includeFinalBreak: false,
       });
-      const state = start(single, now);
-      const planned = { id: `plan-${planId}`, subject, plannedSessionId: planId };
+      const state = start(phases ? { ...single, phases, remainingMs: phases[0].duration } : single, now);
+      const planned = { id: phases && phases.length > 1 ? crypto.randomUUID() : `plan-${planId}`, subject, plannedSessionId: planId };
       // Commit the replacement before discarding the current timer in memory.
       if (!saveLoopState(state, planned)) return "Your scheduled timer could not be saved.";
       session = planned;

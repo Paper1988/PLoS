@@ -82,7 +82,7 @@ export function FocusTimer() {
 
       {currentPhase.type === "focus" && !isCompleted && (
         <div className="mb-6 space-y-2">
-          {isRunning || isPaused ? (
+          {isRunning || isPaused || loop.session?.plannedSessionId ? (
             <p className="text-center text-sm text-muted">Subject · {loop.session?.subject?.name ?? "No subject"}</p>
           ) : (
             <>

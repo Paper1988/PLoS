@@ -218,6 +218,30 @@ describe("Study Loop store", () => {
     leave();
   });
 
+  it("keeps the planned subject across breaks and credits completion only at the end", () => {
+    const store = createStudyLoopStore(config);
+    const leave = store.subscribe(vi.fn());
+    const phases = [{ type: "focus", duration: 60000 }, { type: "break", duration: 60000 }, { type: "focus", duration: 60000 }] as const;
+    store.startPlanned("p", { id: "art", name: "Art" }, 3, phases);
+    vi.advanceTimersByTime(60000);
+    expect(readHistory()?.sessions[0].plannedSessionId).toBeUndefined();
+    expect(store.getSnapshot().state.status).toBe("ready");
+    leave();
+    const restored = createStudyLoopStore(config);
+    const finish = restored.subscribe(vi.fn());
+    expect(restored.getSnapshot().session?.plannedSessionId).toBe("p");
+    restored.start();
+    vi.advanceTimersByTime(60000);
+    restored.start();
+    vi.advanceTimersByTime(60000);
+    const sessions = readHistory()!.sessions;
+    expect(sessions).toHaveLength(2);
+    expect(sessions.map(item => item.subject?.id)).toEqual(["art", "art"]);
+    expect(sessions.filter(item => item.plannedSessionId === "p")).toHaveLength(1);
+    expect(readHistory()?.loopEnds).toEqual([]);
+    finish();
+  });
+
   it("reports storage failures while keeping actions usable and clears the error on success", () => {
     storage.getItem.mockImplementationOnce(() => { throw Error("Access denied"); });
     const store = createStudyLoopStore(config);
