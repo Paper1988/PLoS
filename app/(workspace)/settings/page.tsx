@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useStudyLoopContext } from "@/features/focus/providers/study-loop-provider";
+import { MAX_MINUTES, MAX_SESSIONS } from "@/features/focus/storage/timer-settings";
+
+const fields = [
+  { key: "focusMinutes", label: "Focus duration (minutes)", max: MAX_MINUTES },
+  { key: "breakMinutes", label: "Break duration (minutes)", max: MAX_MINUTES },
+  { key: "repetitions", label: "Focus sessions per loop", max: MAX_SESSIONS },
+] as const;
+
+export default function SettingsPage() {
+  const loop = useStudyLoopContext();
+  const [feedback, setFeedback] = useState<{ message: string; error: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!feedback || feedback.error) return;
+    const timeout = window.setTimeout(() => setFeedback(null), 2500);
+    return () => window.clearTimeout(timeout);
+  }, [feedback]);
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const error = loop.updateSettings({
+      focusMinutes: Number(data.get("focusMinutes")), breakMinutes: Number(data.get("breakMinutes")),
+      repetitions: Number(data.get("repetitions")), sound: data.has("sound"),
+    });
+    setFeedback({ message: error ?? "Settings saved.", error: !!error });
+  }
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <h2 className="text-3xl font-semibold tracking-tight">Study loop settings</h2>
+      {loop.isHydrated ? (
+        <form onSubmit={save} onChange={() => setFeedback(null)} className="space-y-6 rounded-2xl border border-border bg-surface p-6">
+          <fieldset className="space-y-4">
+            <legend className="text-xl font-medium">Timer</legend>
+            <p className="text-sm text-muted">Duration and session count apply to the next new loop.</p>
+            {fields.map(({ key, label, max }) => (
+              <label key={key} className="flex flex-wrap items-center justify-between gap-3 text-sm font-medium">
+                {label}
+                <input name={key} type="number" min={1} max={max} step={1} required defaultValue={loop.settings[key]}
+                  className="w-24 rounded-lg border border-border bg-surface px-3 py-2 tabular-nums" />
+              </label>
+            ))}
+          </fieldset>
+          <label className="flex items-center justify-between gap-3 border-t border-border pt-5 text-sm font-medium">
+            Play a sound when a focus session ends
+            <input type="checkbox" name="sound" defaultChecked={loop.settings.sound} className="size-4 accent-foreground" />
+          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <button className="rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background">Save settings</button>
+            {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-sm form-error" : "text-sm text-muted"}>{feedback.message}</p>}
+          </div>
+        </form>
+      ) : <p role="status">Loading timer settings…</p>}
+    </div>
+  );
+}

@@ -1,0 +1,199 @@
+import { readHistory } from "../storage/session-history";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStudyLoopStore } from "./study-loop-store";
+
+const config = { focusDuration: 2000, breakDuration: 1000, repetitions: 2, includeFinalBreak: false };
+const data = new Map<string, string>();
+const storage = {
+  get length() { return data.size; },
+  key: (i: number) => Array.from(data.keys())[i] ?? null,
+  getItem: vi.fn((key: string) => data.get(key) ?? null),
+  setItem: vi.fn((key: string, value: string) => { data.set(key, value); }),
+};
+
+describe("Study Loop store", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    data.clear();
+    vi.clearAllMocks();
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage: storage, setInterval, clearInterval }));
+    vi.stubGlobal("document", new EventTarget());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("keeps the server snapshot stable and waits for subscription to read storage", () => {
+    vi.stubGlobal("window", undefined);
+    const store = createStudyLoopStore(config);
+    const initial = store.getServerSnapshot();
+    store.start();
+    expect(store.getSnapshot()).toBe(initial);
+    expect(store.getServerSnapshot()).toBe(initial);
+    expect(storage.getItem).not.toHaveBeenCalled();
+  });
+
+  it("shares one clock, skips redundant writes, and cleans up on last unsubscribe", () => {
+    const store = createStudyLoopStore(config);
+    const first = store.subscribe(vi.fn());
+    const second = store.subscribe(vi.fn());
+    store.reset();
+    expect(storage.setItem).not.toHaveBeenCalled();
+    store.start();
+    const running = store.getSnapshot();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(store.getSnapshot()).toBe(running);
+    vi.advanceTimersByTime(250);
+    expect(store.getSnapshot().remainingMs).toBe(1750);
+    expect(storage.setItem).toHaveBeenCalledTimes(1);
+    first();
+    expect(vi.getTimerCount()).toBe(1);
+    second();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.setSystemTime(10_000);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(store.getSnapshot().state.status).toBe("running");
+    const unsubscribe = store.subscribe(vi.fn());
+    expect(store.getSnapshot().state.status).toBe("ready");
+    expect(vi.getTimerCount()).toBe(0);
+    expect(storage.getItem).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it("restores the deadline on refresh and saves an expired phase exactly once", () => {
+    const store = createStudyLoopStore(config);
+    const leave = store.subscribe(vi.fn());
+    store.start();
+    leave();
+    vi.setSystemTime(500);
+    const refreshed = createStudyLoopStore(config);
+    const leaveAgain = refreshed.subscribe(vi.fn());
+    expect(refreshed.getSnapshot().remainingMs).toBe(1500);
+    leaveAgain();
+    vi.setSystemTime(10_000);
+    const expired = createStudyLoopStore(config);
+    const finish = expired.subscribe(vi.fn());
+    expect(expired.getSnapshot().state).toMatchObject({ status: "ready", phaseIndex: 1 });
+    expect(storage.setItem).toHaveBeenCalledTimes(3);
+    finish();
+  });
+
+  it("archives only completed focus phases across pause, reload, breaks and resets", () => {
+    const store = createStudyLoopStore(config);
+    const leave = store.subscribe(vi.fn());
+    const subject = { id: "art", name: "Art" };
+    store.start(subject);
+    vi.advanceTimersByTime(500);
+    store.pause();
+    vi.advanceTimersByTime(1000);
+    store.resume();
+    leave();
+    vi.setSystemTime(8000);
+    const refreshed = createStudyLoopStore(config);
+    const finish = refreshed.subscribe(vi.fn());
+    expect(readHistory()?.sessions).toMatchObject([{ subject, completedAt: 3000, duration: 2000 }]);
+    refreshed.start();
+    vi.advanceTimersByTime(1000);
+    refreshed.start(subject);
+    refreshed.reset();
+    expect(readHistory()?.sessions).toHaveLength(1);
+    expect(readHistory()?.loopEnds).toEqual([]);
+    finish();
+  });
+
+  it.each([false, true])("archives a full loop once, including final break = %s", includeFinalBreak => {
+    const store = createStudyLoopStore({ ...config, repetitions: 1, includeFinalBreak });
+    const leave = store.subscribe(vi.fn());
+    store.start();
+    vi.advanceTimersByTime(2000);
+    if (includeFinalBreak) {
+      expect(readHistory()?.loopEnds).toEqual([]);
+      store.start();
+    }
+    const running = data.get("plos:study-loop")!;
+    leave();
+    vi.setSystemTime(5000);
+    for (let i = 0; i < 2; i++) {
+      data.set("plos:study-loop", running);
+      createStudyLoopStore(config).subscribe(vi.fn())();
+    }
+    expect(readHistory()?.sessions).toHaveLength(1);
+    expect(readHistory()?.loopEnds).toEqual([includeFinalBreak ? 3000 : 2000]);
+  });
+
+  it("restores timer preferences and preserves an active loop until reset", () => {
+    const store = createStudyLoopStore();
+    const leave = store.subscribe(vi.fn());
+    const settings = { focusMinutes: 25, breakMinutes: 5, repetitions: 2, sound: false };
+    expect(store.updateSettings(settings)).toBeNull();
+    expect(store.getSnapshot().state.phases.map(p => p.duration)).toEqual([1500000, 300000, 1500000]);
+    store.start();
+    const running = store.getSnapshot().state;
+    expect(store.updateSettings({ ...settings, repetitions: 1 })).toBeNull();
+    expect(store.getSnapshot().state).toBe(running);
+    leave();
+    const restored = createStudyLoopStore();
+    const finish = restored.subscribe(vi.fn());
+    expect(restored.getSnapshot().state).toEqual(running);
+    restored.reset();
+    expect(restored.getSnapshot().state.phases).toHaveLength(1);
+    finish();
+  });
+
+  it("plays the enabled sound on focus expiry and skips breaks and resets", () => {
+    const audio = { prepare: vi.fn(), play: vi.fn(), close: vi.fn() };
+    const store = createStudyLoopStore(undefined, audio);
+    const leave = store.subscribe(vi.fn());
+    const settings = { focusMinutes: 1, breakMinutes: 1, repetitions: 2, sound: true };
+    store.updateSettings(settings);
+    store.start();
+    vi.advanceTimersByTime(60000);
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    store.start();
+    vi.advanceTimersByTime(60000);
+    store.updateSettings({ ...settings, sound: false });
+    store.start();
+    vi.advanceTimersByTime(60000);
+    store.reset();
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    leave();
+  });
+
+  it("jumps to a full, manually started phase without archiving skipped time", () => {
+    const sound = { prepare: vi.fn(), play: vi.fn(), close: vi.fn() };
+    const store = createStudyLoopStore(config, sound);
+    const leave = store.subscribe(vi.fn());
+    store.start();
+    vi.advanceTimersByTime(500);
+    store.selectPhase(1);
+    expect(store.getSnapshot().state).toMatchObject({ status: "ready", remainingMs: 1000, deadline: null });
+    store.selectPhase(2);
+    leave();
+    const restored = createStudyLoopStore(config, sound);
+    const finish = restored.subscribe(vi.fn());
+    expect(restored.getSnapshot().state.phaseIndex).toBe(2);
+    restored.start();
+    vi.advanceTimersByTime(2000);
+    expect(readHistory()?.sessions).toHaveLength(1);
+    expect(readHistory()?.loopEnds).toEqual([]);
+    finish();
+  });
+
+  it("reports storage failures while keeping actions usable and clears the error on success", () => {
+    storage.getItem.mockImplementationOnce(() => { throw Error("Access denied"); });
+    const store = createStudyLoopStore(config);
+    const leave = store.subscribe(vi.fn());
+    expect(store.getSnapshot().storageError).toBe(true);
+    store.start();
+    expect(store.getSnapshot().storageError).toBe(false);
+    storage.setItem.mockImplementationOnce(() => { throw Error("Quota exceeded"); });
+    store.pause();
+    expect(store.getSnapshot()).toMatchObject({ storageError: true, state: { status: "paused" } });
+    store.resume();
+    expect(store.getSnapshot()).toMatchObject({ storageError: false, state: { status: "running" } });
+    leave();
+  });
+});

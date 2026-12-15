@@ -1,0 +1,115 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  changeSubject,
+  type Subject,
+} from "../storage/subject-storage";
+
+import { useSubjects } from "../hooks/use-subjects";
+const iconButton = "rounded-lg p-2.5 text-muted hover:bg-background hover:text-foreground";
+
+export function SubjectManager() {
+  const subjects = useSubjects();
+  const [target, setTarget] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  function resetForm() {
+    setEditing(null);
+    setName("");
+    setTarget("");
+    setError(null);
+    input.current?.focus();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const targetMinutes = target === "" ? null : Number(target);
+    const message = changeSubject(editing === null
+      ? { type: "add", name, targetMinutes }
+      : { type: "edit", id: editing, name, targetMinutes });
+    if (message) setError(message);
+    else resetForm();
+  }
+
+  function edit(subject: Subject) {
+    setEditing(subject.id);
+    setName(subject.name);
+    setTarget(subject.targetMinutes?.toString() ?? "");
+    setError(null);
+    input.current?.focus();
+  }
+
+  function remove(subject: Subject) {
+    const messageText = subject.reviews?.length
+      ? `Delete “${subject.name}” and its ${subject.reviews.length} review items?`
+      : `Delete “${subject.name}”?`;
+    if (!window.confirm(messageText)) return;
+    const message = changeSubject({ type: "delete", id: subject.id });
+    setError(message);
+    if (!message && editing === subject.id) resetForm();
+  }
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={submit} className="space-y-4 rounded-2xl border border-border bg-surface p-6">
+        <label htmlFor="subject-name" className="block text-sm font-medium">
+          {editing === null ? "Subject name" : "Edit subject name"}
+        </label>
+        <div className="flex flex-wrap gap-3">
+          <input ref={input} id="subject-name" required value={name}
+            onChange={event => { setName(event.target.value); setError(null); }}
+            placeholder="e.g. Mathematics"
+            className="min-w-0 basis-48 grow rounded-xl border border-border px-4 py-2.5 text-sm focus:outline-primary"
+          />
+        </div>
+        <label htmlFor="daily-target" className="block text-sm font-medium">
+          Daily target in minutes <span className="font-normal text-muted">(optional)</span>
+        </label>
+        <div className="flex flex-wrap gap-3">
+          <input id="daily-target" type="number" min="1" step="1" value={target}
+            onChange={event => setTarget(event.target.value)}
+            className="w-28 rounded-xl border border-border px-4 py-2.5 text-sm focus:outline-primary"
+          />
+          <button type="submit" disabled={!subjects}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background hover:opacity-85 disabled:opacity-50">
+            {editing === null && <Plus size={16} />}
+            {editing === null ? "Add subject" : "Save changes"}
+          </button>
+          {editing !== null && <button type="button" onClick={resetForm} className="rounded-lg px-2 text-sm">Cancel</button>}
+        </div>
+        {error && <p role="alert" className="text-sm form-error">{error}</p>}
+      </form>
+
+      {subjects === undefined ? <p role="status" className="text-sm text-muted">Loading subjects…</p>
+        : subjects === null ? <p role="alert">Your saved subjects could not be read on this device.</p>
+        : subjects.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-surface px-6 py-10 text-center">
+            <BookOpen aria-hidden="true" className="mx-auto mb-3 text-muted" strokeWidth={1.5} />
+            <p className="text-sm text-muted">No subjects yet.</p>
+          </div>
+        ) : (
+          <ul aria-label="Your subjects" className="divide-y divide-border rounded-2xl border border-border bg-surface">
+            {subjects.map(subject => (
+              <li key={subject.id} className="flex items-center gap-3 px-4 py-3 sm:px-6">
+                <span className="rounded-lg bg-primary/20 p-2"><BookOpen size={18} aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1 wrap-anywhere font-medium">{subject.name}
+                  {subject.targetMinutes && <span className="block text-xs font-normal text-muted">{subject.targetMinutes} min daily</span>}
+                </span>
+                <button type="button" aria-label={`Edit ${subject.name}`} onClick={() => edit(subject)} className={iconButton}>
+                  <Pencil size={16} />
+                </button>
+                <button type="button" aria-label={`Delete ${subject.name}`} onClick={() => remove(subject)} className={iconButton}>
+                  <Trash2 size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+    </div>
+  );
+}
