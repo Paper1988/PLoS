@@ -126,6 +126,8 @@ function saveSubjects(next: Subject[]) {
 
 type ReviewChange =
   | { type: "add"; prompt: string; answer: string }
+  | { type: "edit"; id: string; prompt: string; answer: string }
+  | { type: "delete"; id: string }
   | { type: "rate"; id: string; due: string; rating: Rating };
 
 export function changeReview(subjectId: string, change: ReviewChange): string | null {
@@ -137,11 +139,18 @@ export function changeReview(subjectId: string, change: ReviewChange): string | 
   const items = subject.reviews ?? [];
   const today = localDay();
   let reviews: ReviewItem[];
-  if (change.type === "add") {
+  if (change.type !== "add" && !items.some(item => item.id === change.id)) {
+    return "This review item has already been removed.";
+  }
+  if (change.type === "delete") {
+    reviews = items.filter(item => item.id !== change.id);
+  } else if (change.type === "add" || change.type === "edit") {
     const prompt = change.prompt.trim();
     const answer = change.answer.trim();
     if (!prompt || !answer) return "Enter both a prompt and an answer.";
-    reviews = [...items, { id: crypto.randomUUID(), prompt, answer, due: today, interval: 0 }];
+    reviews = change.type === "add"
+      ? [...items, { id: crypto.randomUUID(), prompt, answer, due: today, interval: 0 }]
+      : items.map(item => item.id === change.id ? { ...item, prompt, answer } : item);
   } else {
     const current = items.find(item => item.id === change.id);
     if (!current || current.due !== change.due || current.due > today) {

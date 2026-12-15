@@ -36,3 +36,21 @@ it("keeps subject reviews through renames and target removal, and rejects repeat
   expect(subject().reviews![0].due).toBe("2027-01-10");
   expect(changeReview(id, grade)).toBeTruthy();
 });
+
+it("edits only card content and removes only the selected card", () => {
+  changeSubject({ type: "add", name: "Music" });
+  const subject = () => parseSubjects(readSubjects())![0];
+  const { id } = subject();
+  changeReview(id, { type: "add", prompt: "Old prompt", answer: "Old answer" });
+  changeReview(id, { type: "add", prompt: "Other", answer: "Other answer" });
+  const [card, other] = subject().reviews!;
+  changeReview(id, { type: "rate", id: card.id, due: card.due, rating: "Easy" });
+  const [graded] = subject().reviews!;
+  expect(changeReview(id, { type: "edit", id: card.id, prompt: " ", answer: "A" })).toBeTruthy();
+  expect(subject().reviews).toEqual([graded, other]);
+  expect(changeReview(id, { type: "edit", id: card.id, prompt: " New prompt ", answer: "New answer" })).toBeNull();
+  expect(subject().reviews).toEqual([{ ...graded, prompt: "New prompt", answer: "New answer" }, other]);
+  expect(changeReview(id, { type: "delete", id: card.id })).toBeNull();
+  expect(subject().reviews).toEqual([other]);
+  expect(changeReview(id, { type: "edit", id: card.id, prompt: "Q", answer: "A" })).toBeTruthy();
+});
