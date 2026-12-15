@@ -29,3 +29,29 @@ it("provides zero-filled history across the year boundary", () => {
   expect(summary.total).toBe(0);
   expect(summary.subjects).toEqual([]);
 });
+
+it("compares adjacent ranges and counts loops independently of focus sessions", () => {
+  const records = [session(-1, 50), session(0, 20), session(6, 10), session(7, 30),
+    session(7, 5, null), session(13, 15), session(14, 100)];
+  const loops = [6, 7, 13, 14].map(day => session(day, 1).completedAt);
+  const result = focusInsights(records, "2026-12-13", 7, loops);
+  expect(result).toMatchObject({
+    total: 50 * 60_000, previousTotal: 30 * 60_000, sessions: 3, activeDays: 2, completedLoops: 2,
+  });
+  expect(result.days[0]).toMatchObject({
+    sessions: 2, subjects: [{ name: "Biology", duration: 30 * 60_000 }, { name: "No subject", duration: 5 * 60_000 }],
+  });
+  expect(result.days[1]).toMatchObject({ duration: 0, sessions: 0, subjects: [] });
+});
+
+it("keeps leap day and separates subjects that share a name", () => {
+  const day = new Date(2024, 1, 29, 23, 59).getTime();
+  const records = ["a", "b"].map(id => ({
+    id, completedAt: day, duration: 60000, subject: { id, name: "Math" },
+  }));
+  const result = focusInsights(records, "2024-03-01", 30);
+  expect(result.days[28].day).toBe("2024-02-29");
+  expect(result.subjects).toHaveLength(2);
+  expect(result.activeDays).toBe(1);
+  expect(result.previousTotal).toBe(0);
+});
