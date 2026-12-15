@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { BackupPanel } from "@/features/backup/backup-panel";
 import { useStudyLoopContext } from "@/features/focus/providers/study-loop-provider";
 import { MAX_MINUTES, MAX_SESSIONS } from "@/features/focus/storage/timer-settings";
 
@@ -32,7 +33,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <h2 className="text-3xl font-semibold tracking-tight">Study loop settings</h2>
+      <h2 className="text-3xl font-semibold tracking-tight">Settings</h2>
       {loop.isHydrated ? (
         <form onSubmit={save} onChange={() => setFeedback(null)} className="space-y-6 rounded-2xl border border-border bg-surface p-6">
           <fieldset className="space-y-4">
@@ -56,6 +57,7 @@ export default function SettingsPage() {
           </div>
         </form>
       ) : <p role="status">Loading timer settings…</p>}
+      <BackupPanel />
     </div>
   );
 }

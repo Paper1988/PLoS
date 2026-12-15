@@ -18,7 +18,7 @@ const VALID_STATUSES: readonly LoopStatus[] = [
   "completed",
 ];
 
-function isLoopState(value: unknown): value is LoopState {
+export function isLoopState(value: unknown): value is LoopState {
   if (!value || typeof value !== "object") {
     return false;
   }

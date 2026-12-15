@@ -17,7 +17,7 @@ type Details = Pick<PlannedSession, "subjectId" | "day" | "time" | "minutes" | "
 const PREFIX = "plos:planned-session:v1:";
 const CHANGED = "plos:planned-session-changed";
 
-function validDetails(details: Details) {
+export function validDetails(details: Details) {
   return typeof details.subjectId === "string" && details.subjectId.length > 0 &&
     /^\d{4}-\d{2}-\d{2}$/.test(details.day) &&
     localDay(new Date(details.day + "T12:00:00")) === details.day &&
