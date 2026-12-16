@@ -14,21 +14,22 @@ export function useStudyLoop(config?: LoopConfig) {
   const selected = subjects?.find(subject => subject.id === subjectId);
   const snapshot = useSyncExternalStore(
     store.subscribe,
-    store.getSnapshot,
+    store.getTransitionSnapshot,
     store.getServerSnapshot,
   );
   useEffect(() => {
     if (isTauri()) return connectDesktop(store, selected);
   }, [store, selected]);
-  const { state, remainingMs } = snapshot;
+  const { state } = snapshot;
   const currentPhase = state.phases[state.phaseIndex];
 
   return {
-    ...snapshot,
+    state, settings: snapshot.settings, session: snapshot.session,
+    isHydrated: snapshot.isHydrated, storageError: snapshot.storageError,
+    store,
     subjects, selected, setSubjectId,
     desktop: snapshot.isHydrated && isTauri(),
     currentPhase,
-    progress: Math.max(0, Math.min(1, 1 - remainingMs / currentPhase.duration)),
     isRunning: state.status === "running",
     isPaused: state.status === "paused",
     isCompleted: state.status === "completed",

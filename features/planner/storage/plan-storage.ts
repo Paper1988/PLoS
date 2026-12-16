@@ -77,6 +77,18 @@ export function removeSession(id: string): string | null {
   }
 }
 
+export function subscribePlanChanges(notify: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || event.key.startsWith(PREFIX)) notify();
+  }
+  window.addEventListener(CHANGED, notify);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(CHANGED, notify);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
 export function createPlanStore() {
   let snapshot: PlannedSession[] | null | undefined;
   function subscribe(notify: () => void) {
@@ -84,16 +96,9 @@ export function createPlanStore() {
       snapshot = readPlan();
       notify();
     }
-    function onStorage(event: StorageEvent) {
-      if (event.key === null || event.key.startsWith(PREFIX)) refresh();
-    }
-    window.addEventListener(CHANGED, refresh);
-    window.addEventListener("storage", onStorage);
+    const unsubscribe = subscribePlanChanges(refresh);
     refresh();
-    return () => {
-      window.removeEventListener(CHANGED, refresh);
-      window.removeEventListener("storage", onStorage);
-    };
+    return unsubscribe;
   }
   return { subscribe, getSnapshot: () => snapshot, getServerSnapshot: () => undefined };
 }

@@ -39,31 +39,31 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
   let session: FocusSession | null = null;
   const pending: (CompletedSession | LoopCompletion)[] = [];
   const listeners = new Set<() => void>();
-  let interval: number | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let transitionSnapshot = serverSnapshot;
 
   function syncClock() {
-    const running = listeners.size > 0 && snapshot.state.status === "running";
-    if (running && interval === undefined) {
-      interval = window.setInterval(updateClock, 250);
-      document.addEventListener("visibilitychange", updateClock);
-    } else if (!running && interval !== undefined) {
-      window.clearInterval(interval);
-      interval = undefined;
-      document.removeEventListener("visibilitychange", updateClock);
-    }
+    clearTimeout(timeout);
+    const { state } = snapshot;
+    if (!listeners.size || state.status !== "running" || state.deadline === null) return;
+    // Align to the next displayed second, including fractional seconds after a pause.
+    // A hidden workspace only needs the deadline as a fallback to the native tick.
+    const left = Math.max(0, state.deadline - Date.now());
+    const delay = document.hidden ? left : left % 1000 || Math.min(left, 1000);
+    timeout = setTimeout(updateClock, Math.min(delay, 2_147_483_647));
   }
 
   function publish(state: LoopState, now: number, storageError: boolean) {
     const remainingMs = getRemainingTime(state, now);
-    if (
-      snapshot.isHydrated &&
-      snapshot.state === state &&
-      snapshot.settings === settings &&
-      snapshot.remainingMs === remainingMs &&
-      snapshot.storageError === storageError
-    ) return;
+    const changed = !snapshot.isHydrated || snapshot.state !== state ||
+      snapshot.settings !== settings || snapshot.storageError !== storageError || snapshot.session !== session;
+    if (!changed && snapshot.remainingMs === remainingMs) {
+      syncClock();
+      return;
+    }
 
     snapshot = { state, settings, session, remainingMs, isHydrated: true, storageError };
+    if (changed) transitionSnapshot = snapshot;
     syncClock();
     for (const notify of listeners) notify();
   }
@@ -147,11 +147,11 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
     listeners.add(notify);
     if (listeners.size === 1) {
       // A restored timer may need a user gesture before the browser permits audio.
+      document.addEventListener("visibilitychange", updateClock);
       document.addEventListener("click", prepareSound);
       document.addEventListener("keydown", prepareSound);
       if (snapshot.isHydrated) {
         updateClock();
-        syncClock();
       } else {
         const saved = loadLoopState();
         const now = Date.now();
@@ -169,6 +169,7 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
     return () => {
       listeners.delete(notify);
       if (!listeners.size) {
+        document.removeEventListener("visibilitychange", updateClock);
         document.removeEventListener("click", prepareSound);
         document.removeEventListener("keydown", prepareSound);
         sound.close();
@@ -181,6 +182,7 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
     subscribe,
     refresh: updateClock,
     getSnapshot: () => snapshot,
+    getTransitionSnapshot: () => transitionSnapshot,
     getServerSnapshot: () => serverSnapshot,
     updateSettings: (next: TimerSettings): string | null => {
       if (!snapshot.isHydrated || !validSettings(next)) return "Enter valid whole numbers for each timer setting.";

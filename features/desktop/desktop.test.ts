@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { sendNotification } from "@tauri-apps/plugin-notification";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createStudyLoopStore } from "../focus/store/study-loop-store";
@@ -81,4 +82,47 @@ it("sends one daily review and one reminder per upcoming plan, excluding active 
   ]);
   expect(validSettings(defaults)).toBe(true);
   expect(validSettings({ ...defaults, timerNotifications: "yes" })).toBe(false);
+});
+
+it("reschedules edited plans and removes reminder alarms on disconnect", () => {
+  vi.mocked(listen).mockResolvedValue(vi.fn());
+  const store = createStudyLoopStore();
+  const disconnect = connectDesktop(store);
+  store.updateSettings({ ...defaults, planNotifications: true });
+  expect(vi.getTimerCount()).toBe(0);
+  const plan = { id: "p", day: "2026-12-16", minutes: 15, subjectName: "Math", subjectId: "m" };
+  function schedule(time: string) {
+    data.set("plos:planned-session:v1:p", JSON.stringify({ ...plan, time }));
+    window.dispatchEvent(new Event("plos:planned-session-changed"));
+  }
+  schedule("09:06");
+  schedule("09:07");
+  expect(vi.getTimerCount()).toBe(1);
+  vi.advanceTimersByTime(119999);
+  expect(sendNotification).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(sendNotification).toHaveBeenCalledExactlyOnceWith({ title: "Study session soon", body: "Math · 09:07" });
+  schedule("10:00");
+  disconnect();
+  schedule("09:05");
+  expect(vi.getTimerCount()).toBe(0);
+  expect(sendNotification).toHaveBeenCalledOnce();
+});
+
+it("arms the review reminder for local 9 AM without polling overnight", () => {
+  vi.mocked(listen).mockResolvedValue(vi.fn());
+  vi.setSystemTime(new Date(2026, 11, 15, 21));
+  const store = createStudyLoopStore();
+  const disconnect = connectDesktop(store);
+  data.set("plos:subjects:v1", JSON.stringify([{ id: "m", name: "Math",
+    reviews: [{ id: "q", prompt: "1+1", answer: "2", due: "2026-12-16", interval: 0 }] }]));
+  store.updateSettings({ ...defaults, reviewNotifications: true });
+  expect(vi.getTimerCount()).toBe(1);
+  vi.advanceTimersByTime(12 * 3600_000 - 1);
+  expect(sendNotification).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(sendNotification).toHaveBeenCalledOnce();
+  store.updateSettings(defaults);
+  expect(vi.getTimerCount()).toBe(0);
+  disconnect();
 });

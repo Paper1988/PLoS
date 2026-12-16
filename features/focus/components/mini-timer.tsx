@@ -5,11 +5,11 @@ import { ArrowUpRight } from "lucide-react";
 
 import { formatDuration } from "@/lib/format-duration";
 import {
-  useStudyLoopContext,
+  useCountdown,
 } from "../providers/study-loop-provider";
 
 export function MiniTimer() {
-  const loop = useStudyLoopContext();
+  const loop = useCountdown();
 
   if (
     !loop.isHydrated ||

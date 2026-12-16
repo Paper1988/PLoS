@@ -4,6 +4,8 @@ import { sendNotification } from "@tauri-apps/plugin-notification";
 import type { LoopStatus } from "../focus/engine";
 import type { SessionSubject } from "../focus/storage/session-history";
 import type { createStudyLoopStore } from "../focus/store/study-loop-store";
+import { subscribePlanChanges } from "../planner/storage/plan-storage";
+import { subscribeSubjects } from "../subjects/storage/subject-storage";
 import { checkReminders } from "./reminders";
 
 type Store = ReturnType<typeof createStudyLoopStore>;
@@ -28,22 +30,26 @@ export function connectDesktop(store: Store, selected?: SessionSubject) {
     if (!closed) controlTimer(store, payload, selected);
   });
   let previous: ReturnType<Store["getSnapshot"]> | undefined;
-  let interval: number | undefined;
+  let alarm: ReturnType<typeof setTimeout> | undefined;
   function remind() {
+    clearTimeout(alarm);
     const { settings, session } = store.getSnapshot();
-    checkReminders(settings, session?.plannedSessionId, new Date(),
+    if (closed || (!settings.planNotifications && !settings.reviewNotifications)) return;
+    const next = checkReminders(settings, session?.plannedSessionId, new Date(),
       (title, body) => sendNotification({ title, body }));
+    if (Number.isFinite(next)) {
+      alarm = setTimeout(remind, Math.min(2_147_483_647, Math.max(0, next - Date.now())));
+    }
   }
+  const stopPlans = subscribePlanChanges(remind);
+  const stopSubjects = subscribeSubjects(remind);
+  window.addEventListener("focus", remind);
   function sync() {
     const snapshot = store.getSnapshot();
     const { state, settings } = snapshot;
     if (!snapshot.isHydrated || (previous?.state === state && previous.settings === settings)) return;
-    if (previous?.settings !== settings) {
-      window.clearInterval(interval);
-      if (settings.planNotifications || settings.reviewNotifications) {
-        remind();
-        interval = window.setInterval(remind, 30_000);
-      }
+    if (previous?.settings !== settings || previous.session?.plannedSessionId !== snapshot.session?.plannedSessionId) {
+      remind();
     }
     previous = snapshot;
     const phase = state.phases[state.phaseIndex];
@@ -58,7 +64,10 @@ export function connectDesktop(store: Store, selected?: SessionSubject) {
   return () => {
     closed = true;
     unsubscribe();
-    window.clearInterval(interval);
+    clearTimeout(alarm);
+    stopPlans();
+    stopSubjects();
+    window.removeEventListener("focus", remind);
     void listening.then(unlisten => unlisten());
   };
 }

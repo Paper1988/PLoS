@@ -88,7 +88,8 @@ impl View {
     }
 }
 
-type Latest = Mutex<Option<View>>;
+type Latest = Mutex<Option<Timer>>;
+type FloatingPosition = Mutex<Option<tauri::PhysicalPosition<i32>>>;
 
 #[tauri::command]
 pub fn sync_timer(
@@ -104,7 +105,7 @@ pub fn sync_timer(
 
 #[tauri::command]
 pub fn timer_view(latest: State<Latest>) -> Option<View> {
-    latest.lock().unwrap().clone()
+    latest.lock().unwrap().as_ref().map(|timer| timer.view(now_ms()))
 }
 
 pub fn reveal(window: &WebviewWindow) {
@@ -114,12 +115,35 @@ pub fn reveal(window: &WebviewWindow) {
 }
 
 #[tauri::command]
-pub fn timer_window(app: AppHandle, action: &str) -> Result<(), ()> {
-    let label = if action == "main" { "main" } else { "floating" };
-    let window = app.get_webview_window(label).ok_or(())?;
-    match action {
-        "hide" => window.hide().map_err(|_| ())?,
-        "main" | "show" => reveal(&window),
+pub async fn timer_window(app: AppHandle, action: String) -> Result<(), ()> {
+    match action.as_str() {
+        "main" => reveal(&app.get_webview_window("main").ok_or(())?),
+        "show" => {
+            let window = match app.get_webview_window("floating") {
+                Some(window) => window,
+                None => {
+                    let config = app.config().app.windows.iter()
+                        .find(|w| w.label == "floating").ok_or(())?;
+                    let window = tauri::WebviewWindowBuilder::from_config(&app, config)
+                        .and_then(|builder| builder.build()).map_err(|_| ())?;
+                    // Keep the last drag position without retaining the WebView.
+                    let saved = *app.state::<FloatingPosition>().lock().unwrap();
+                    if let Some(pos) = saved
+                        && let Ok(Some(_)) = window.monitor_from_point(pos.x.into(), pos.y.into())
+                    {
+                        let _ = window.set_position(pos);
+                    }
+                    window
+                }
+            };
+            reveal(&window);
+        }
+        "hide" => {
+            let window = app.get_webview_window("floating").ok_or(())?;
+            let position = window.outer_position().ok();
+            *app.state::<FloatingPosition>().lock().unwrap() = position;
+            window.destroy().map_err(|_| ())?;
+        }
         _ => return Err(()),
     }
     Ok(())
@@ -130,6 +154,16 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+// AppKit tracks an open menu in its own run loop. Queue updates on the main
+// dispatch queue so the clock never blocks waiting for the menu to close.
+#[cfg(target_os = "macos")]
+fn update_menu_item(item: &MenuItem<tauri::Wry>, text: String) {
+    let item = item.clone();
+    dispatch2::DispatchQueue::main().exec_async(move || {
+        let _ = item.set_text(text);
+    });
 }
 
 pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
@@ -150,10 +184,13 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "workspace" => {
-                let _ = timer_window(app.clone(), "main");
+                if let Some(main) = app.get_webview_window("main") { reveal(&main); }
             }
             "float" => {
-                let _ = timer_window(app.clone(), "show");
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = timer_window(app, "show".into()).await;
+                });
             }
             "control" => {
                 if let Some(view) = timer_view(app.state()) {
@@ -164,14 +201,42 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             _ => (),
         });
     #[cfg(target_os = "macos")]
-    let tray = tray
-        .icon_templated(tauri::include_image!("./icons/menu-bar.png"));
+    let menu_open = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    #[cfg(target_os = "macos")]
+    let tray = {
+        use tauri::tray::{MouseButtonState, TrayIconEvent};
+        let open = menu_open.clone();
+        let label = status.clone();
+        tray.icon_templated(tauri::include_image!("./icons/menu-bar.png"))
+            .show_menu_on_left_click(false)
+            .show_menu_on_right_click(false)
+            .on_tray_icon_event(move |tray, event| {
+                match event {
+                    TrayIconEvent::Enter { .. } => {
+                        if let Some(view) = timer_view(tray.app_handle().state()) {
+                            let _ = tray.set_tooltip(Some(view.title()));
+                        }
+                    }
+                    TrayIconEvent::Click { button_state: MouseButtonState::Down, .. } => {
+                        if let Some(view) = timer_view(tray.app_handle().state()) {
+                            let _ = label.set_text(view.title());
+                        }
+                        // AppKit tracks the menu until it closes. Only redraw while visible.
+                        open.store(true, std::sync::atomic::Ordering::Relaxed);
+                        let _ = tray.show_menu();
+                        open.store(false, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    _ => {}
+                }
+            })
+    };
     #[cfg(not(target_os = "macos"))]
     let tray = tray.icon(app.default_window_icon().unwrap().clone());
-    let tray = tray.build(app)?;
+    let _tray = tray.build(app)?;
     let (tx, rx) = mpsc::channel::<Timer>();
     app.manage(tx);
     app.manage(Latest::default());
+    app.manage(FloatingPosition::default());
     let app = app.handle().clone();
     // Only the workspace advances the loop and writes history. This clock mirrors
     // its absolute deadline even when the webview's JS timers are suspended.
@@ -181,22 +246,31 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             let view = timer.view(now_ms());
             let running = view.status == Status::Running;
             let delay = view.remaining_ms;
-            let title = view.title();
             let changed = app
                 .state::<Latest>()
                 .lock()
                 .unwrap()
-                .replace(view.clone())
-                .is_none_or(|old| old.action != view.action);
+                .replace(timer.clone())
+                .is_none_or(|old| old.status != timer.status || old.focus != timer.focus);
             if changed {
+                #[cfg(target_os = "macos")]
+                update_menu_item(&control, view.action.into());
+                #[cfg(not(target_os = "macos"))]
                 let _ = control.set_text(view.action);
             }
             #[cfg(target_os = "macos")]
-            let _ = status.set_text(&title);
+            if menu_open.load(std::sync::atomic::Ordering::Relaxed) {
+                update_menu_item(&status, view.title());
+            }
             #[cfg(not(target_os = "macos"))]
-            let _ = tray.set_title(Some(&title));
-            let _ = tray.set_tooltip(Some(&title));
-            let _ = app.emit_to("floating", "timer-view", &view);
+            {
+                let title = view.title();
+                let _ = _tray.set_title(Some(&title));
+                let _ = _tray.set_tooltip(Some(&title));
+            }
+            if app.get_webview_window("floating").is_some() {
+                let _ = app.emit_to("floating", "timer-view", &view);
+            }
             let next = if running && delay > 0 {
                 let wait = (delay - 1) % 1000 + 1;
                 match rx.recv_timeout(Duration::from_millis(wait)) {

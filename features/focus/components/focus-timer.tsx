@@ -6,14 +6,14 @@ import Link from "next/link";
 import { PictureInPicture2, Pause, Play, RotateCcw } from "lucide-react";
 
 import {
-  useStudyLoopContext,
+  useCountdown,
 } from "../providers/study-loop-provider";
 import { TimerRing } from "./timer-ring";
 import { LoopProgress } from "./loop-progress";
 
 export function FocusTimer() {
 
-  const loop = useStudyLoopContext();
+  const loop = useCountdown();
   const { subjects, selected, setSubjectId } = loop;
   const [windowError, setWindowError] = useState(false);
 

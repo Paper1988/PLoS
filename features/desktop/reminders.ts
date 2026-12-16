@@ -9,6 +9,9 @@ export function checkReminders(
   send: (title: string, body: string) => void,
 ) {
   const today = localDay(now);
+  const morning = new Date(now);
+  morning.setHours(now.getHours() < 9 ? 9 : 33, 0, 0, 0);
+  let next = settings.reviewNotifications ? morning.getTime() : Infinity;
   const key = "plos:desktop-reminders:v1";
   try {
     const saved = JSON.parse(window.localStorage.getItem(key) ?? "null");
@@ -26,15 +29,19 @@ export function checkReminders(
         total + (s.reviews?.filter(item => item.due <= today).length ?? 0), 0);
       if (due) once("reviews", "Reviews due", `${due} ${due === 1 ? "card is" : "cards are"} ready to review.`);
     }
-    if (!settings.planNotifications) return;
+    if (!settings.planNotifications) return next;
     const upcoming = readPlan()?.filter(plan => {
       const start = new Date(plan.day + "T" + plan.time).getTime();
       const until = start - now.getTime();
-      return plan.id !== activePlan && until > 0 && until <= 300_000 && !sent.has(plan.id + ":" + start);
+      if (plan.id === activePlan || until <= 0 || sent.has(plan.id + ":" + start)) return false;
+      if (until <= 300_000) return true;
+      next = Math.min(next, start - 300_000);
+      return false;
     });
-    if (!upcoming?.length) return;
+    if (!upcoming) throw new Error("Unable to read plan");
+    if (!upcoming.length) return next;
     const history = readHistory();
-    if (!history) return;
+    if (!history) throw new Error("Unable to read history");
     const completed = new Set(history.sessions.map(s => s.plannedSessionId));
     for (const plan of upcoming) {
       if (completed.has(plan.id)) continue;
@@ -43,5 +50,7 @@ export function checkReminders(
     }
   } catch (error) {
     console.warn("Could not check PLōS reminders", error);
+    next = Math.min(next, now.getTime() + 30_000);
   }
+  return next;
 }

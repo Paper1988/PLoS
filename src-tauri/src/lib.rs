@@ -17,6 +17,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
                 && window.hide().is_ok()
             {
                 api.prevent_close();

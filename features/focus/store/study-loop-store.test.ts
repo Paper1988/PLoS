@@ -46,8 +46,11 @@ describe("Study Loop store", () => {
     const running = store.getSnapshot();
     document.dispatchEvent(new Event("visibilitychange"));
     expect(store.getSnapshot()).toBe(running);
-    vi.advanceTimersByTime(250);
-    expect(store.getSnapshot().remainingMs).toBe(1750);
+    vi.advanceTimersByTime(999);
+    expect(store.getSnapshot()).toBe(running);
+    vi.advanceTimersByTime(1);
+    expect(store.getSnapshot().remainingMs).toBe(1000);
+    expect(store.getTransitionSnapshot()).toBe(running);
     expect(storage.setItem).toHaveBeenCalledTimes(1);
     first();
     expect(vi.getTimerCount()).toBe(1);
@@ -256,6 +259,7 @@ describe("Study Loop store", () => {
     expect(store.getSnapshot()).toMatchObject({ storageError: false, state: { status: "running" } });
     leave();
   });
+
   const automatic = { focusMinutes: 50, breakMinutes: 10, repetitions: 2, sound: false, autoAdvance: true };
   const minute = 60_000;
   const art = { id: "art", name: "Art" };
@@ -322,6 +326,53 @@ describe("Study Loop store", () => {
     store.refresh();
     expect(store.getSnapshot().state).toMatchObject({ status: "ready", phaseIndex: 2 });
     expect(readHistory()?.sessions).toEqual([]);
+    leave();
+  });
+
+  it("keeps fractional deadlines after pause and refreshes immediately on visibility changes", () => {
+    const store = createStudyLoopStore(config);
+    const notify = vi.fn();
+    const leave = store.subscribe(notify);
+    store.start();
+    vi.advanceTimersByTime(325);
+    store.pause();
+    expect(store.getSnapshot().remainingMs).toBe(1675);
+    vi.advanceTimersByTime(100);
+    store.resume();
+    vi.advanceTimersByTime(675);
+    expect(store.getSnapshot().remainingMs).toBe(1000);
+    Object.assign(document, { hidden: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(350);
+    Object.assign(document, { hidden: false });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(store.getSnapshot().remainingMs).toBe(650);
+    vi.advanceTimersByTime(649);
+    expect(store.getSnapshot().state.status).toBe("running");
+    vi.advanceTimersByTime(1);
+    expect(store.getSnapshot().state.status).toBe("ready");
+    expect(readHistory()?.sessions[0].completedAt).toBe(2100);
+    leave();
+  });
+
+  it("does not refresh hidden displays between deadlines or duplicate native expiry events", () => {
+    Object.assign(document, { hidden: true });
+    const store = createStudyLoopStore();
+    const notify = vi.fn();
+    const leave = store.subscribe(notify);
+    store.updateSettings(automatic);
+    store.start(art);
+    notify.mockClear();
+    vi.advanceTimersByTime(50 * minute - 1);
+    expect(notify).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    store.refresh();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(store.getSnapshot().state).toMatchObject({ phaseIndex: 1, deadline: 60 * minute });
+    vi.advanceTimersByTime(60 * minute);
+    expect(notify).toHaveBeenCalledTimes(3);
+    expect(readHistory()?.sessions).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
     leave();
   });
 });

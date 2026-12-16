@@ -24,7 +24,7 @@ export function LoopProgress({ phases, currentIndex, progress, running, complete
             className="group flex h-8 min-w-5 basis-0 items-center rounded focus-visible:outline-offset-[-2px]">
             <span aria-hidden="true" className={`block h-2 w-full motion-safe:transition-[scale,box-shadow] motion-safe:group-hover:group-enabled:scale-y-125 overflow-hidden rounded-full bg-border group-hover:group-enabled:ring-1 group-hover:group-enabled:ring-muted ${current ? "ring-1 ring-muted" : ""}`}>
               <span style={{ transform: `scaleX(${fill})` }}
-                className={`block h-full w-full origin-left ${current ? "bg-foreground" : "bg-muted"} motion-safe:transition-transform ${current && running ? "motion-safe:duration-200 motion-safe:ease-linear" : "motion-safe:duration-150"}`} />
+                className={`block h-full w-full origin-left ${current ? "bg-foreground" : "bg-muted"} motion-safe:transition-transform ${current && running ? "motion-safe:duration-1000 motion-safe:ease-linear" : "motion-safe:duration-150"}`} />
             </span>
           </button>
         );

@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -37,4 +38,13 @@ export function useStudyLoopContext(): StudyLoopContextValue {
   }
 
   return context;
+}
+
+// Only displays subscribe to the clock. Settings and Planner observe transitions.
+export function useCountdown() {
+  const loop = useStudyLoopContext();
+  const { store } = loop;
+  const { remainingMs } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
+  const progress = Math.max(0, Math.min(1, 1 - remainingMs / loop.currentPhase.duration));
+  return { ...loop, remainingMs, progress };
 }

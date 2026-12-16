@@ -4,7 +4,10 @@ import { useState, useSyncExternalStore } from "react";
 import { formatDuration } from "@/lib/format-duration";
 import { createHistoryStore } from "../storage/session-history";
 
+const PAGE_SIZE = 30;
+
 export function SessionHistoryList() {
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [store] = useState(createHistoryStore);
   const history = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
 
@@ -16,7 +19,7 @@ export function SessionHistoryList() {
           : history === null ? <p role="alert" className="p-5 text-sm">Your session history could not be read.</p>
           : history.sessions.length === 0 ? <p className="p-5 text-sm text-muted">Completed focus sessions will appear here.</p>
           : <ol className="motion-list divide-y divide-border">
-              {history.sessions.map(session => (
+              {history.sessions.slice(0, limit).map(session => (
                 <li key={session.id} className="flex items-center justify-between gap-4 px-5 py-4">
                   <div className="min-w-0">
                     <p className="wrap-anywhere font-medium">{session.subject?.name ?? "No subject"}</p>
@@ -28,6 +31,12 @@ export function SessionHistoryList() {
                 </li>
               ))}
             </ol>}
+        {history && history.sessions.length > limit && (
+          <button type="button" onClick={() => setLimit(count => count + PAGE_SIZE)}
+            className="w-full border-t border-border py-3 text-sm font-medium hover:bg-background">
+            Show more sessions ({history.sessions.length - limit} remaining)
+          </button>
+        )}
       </div>
     </section>
   );
