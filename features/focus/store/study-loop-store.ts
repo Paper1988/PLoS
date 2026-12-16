@@ -159,6 +159,7 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
 
   return {
     subscribe,
+    refresh: updateClock,
     getSnapshot: () => snapshot,
     getServerSnapshot: () => serverSnapshot,
     updateSettings: (next: TimerSettings): string | null => {

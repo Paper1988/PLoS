@@ -5,6 +5,9 @@ export interface TimerSettings {
   breakMinutes: number;
   repetitions: number;
   sound: boolean;
+  timerNotifications?: boolean;
+  planNotifications?: boolean;
+  reviewNotifications?: boolean;
 }
 
 const KEY = "plos:timer-settings:v1";
@@ -25,7 +28,9 @@ export function validSettings(value: unknown): value is TimerSettings {
   if (!value || typeof value !== "object") return false;
   const settings = value as TimerSettings;
   return inRange(settings.focusMinutes, MAX_MINUTES) && inRange(settings.breakMinutes, MAX_MINUTES) &&
-    inRange(settings.repetitions, MAX_SESSIONS) && typeof settings.sound === "boolean";
+    inRange(settings.repetitions, MAX_SESSIONS) && typeof settings.sound === "boolean" &&
+    [settings.timerNotifications, settings.planNotifications, settings.reviewNotifications]
+      .every(flag => flag === undefined || typeof flag === "boolean");
 }
 
 export function loadTimerSettings(): TimerSettings | null {

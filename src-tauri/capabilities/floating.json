@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "floating",
+  "description": "Receive timer updates, send controls and drag the floating window.",
+  "windows": ["floating"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:event:allow-emit-to", "core:window:allow-start-dragging", "notification:allow-is-permission-granted"]
+}

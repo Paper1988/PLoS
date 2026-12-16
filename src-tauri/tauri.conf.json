@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "PLOS",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "plos.com.tauri.dev",
   "build": {
     "frontendDist": "../out",
@@ -16,7 +16,21 @@
         "width": 800,
         "height": 600,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "backgroundThrottling": "disabled"
+      },
+      {
+        "label": "floating",
+        "url": "floating",
+        "title": "PLōS Timer",
+        "width": 300,
+        "height": 92,
+        "visible": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "decorations": false,
+        "shadow": true
       }
     ],
     "security": {

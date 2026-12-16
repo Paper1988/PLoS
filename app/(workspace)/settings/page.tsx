@@ -5,6 +5,12 @@ import { BackupPanel } from "@/features/backup/backup-panel";
 import { useStudyLoopContext } from "@/features/focus/providers/study-loop-provider";
 import { MAX_MINUTES, MAX_SESSIONS } from "@/features/focus/storage/timer-settings";
 
+const alerts = [
+  ["timerNotifications", "When focus or break time ends"],
+  ["planNotifications", "5 minutes before a planned session"],
+  ["reviewNotifications", "Daily review reminder from 9 AM"],
+] as const;
+
 const fields = [
   { key: "focusMinutes", label: "Focus duration (minutes)", max: MAX_MINUTES },
   { key: "breakMinutes", label: "Break duration (minutes)", max: MAX_MINUTES },
@@ -25,8 +31,10 @@ export default function SettingsPage() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const error = loop.updateSettings({
+      ...loop.settings,
       focusMinutes: Number(data.get("focusMinutes")), breakMinutes: Number(data.get("breakMinutes")),
       repetitions: Number(data.get("repetitions")), sound: data.has("sound"),
+      ...(loop.desktop && Object.fromEntries(alerts.map(([key]) => [key, data.has(key)]))),
     });
     setFeedback({ message: error ?? "Settings saved.", error: !!error });
   }
@@ -51,6 +59,22 @@ export default function SettingsPage() {
             Play a sound when a focus session ends
             <input type="checkbox" name="sound" defaultChecked={loop.settings.sound} className="size-4 accent-foreground" />
           </label>
+          {loop.desktop && (
+            <fieldset className="space-y-4">
+              <legend className="text-xl font-medium">Desktop notifications</legend>
+              {alerts.map(([key, label]) => (
+                <label key={key} className="flex items-center justify-between gap-3 text-sm font-medium">
+                  {label}
+                  <input type="checkbox" name={key} defaultChecked={loop.settings[key] ?? (key === "timerNotifications")}
+                    className="size-4 accent-foreground" />
+                </label>
+              ))}
+              <p className="text-sm text-muted">
+                Closing the window keeps PLōS running. Use the menu bar to reopen or quit.
+                Allow notifications in System Settings to receive alerts.
+              </p>
+            </fieldset>
+          )}
           <div className="flex flex-wrap items-center gap-4">
             <button className="rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background">Save settings</button>
             {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-sm form-error" : "text-sm text-muted"}>{feedback.message}</p>}

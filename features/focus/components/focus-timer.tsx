@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useSubjects } from "@/features/subjects/hooks/use-subjects";
+import { invoke } from "@tauri-apps/api/core";
 import Link from "next/link";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { PictureInPicture2, Pause, Play, RotateCcw } from "lucide-react";
 
 import {
   useStudyLoopContext,
@@ -13,10 +13,9 @@ import { LoopProgress } from "./loop-progress";
 
 export function FocusTimer() {
 
-  const subjects = useSubjects();
-  const [subjectId, setSubjectId] = useState("");
-  const selected = subjects?.find(subject => subject.id === subjectId);
   const loop = useStudyLoopContext();
+  const { subjects, selected, setSubjectId } = loop;
+  const [windowError, setWindowError] = useState(false);
 
   const {
     state,
@@ -147,6 +146,16 @@ export function FocusTimer() {
   </p>
 				)}
 
+      {loop.desktop && (
+        <button type="button" className="mx-auto mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:text-foreground"
+          onClick={() => {
+            setWindowError(false);
+            void invoke("timer_window", { action: "show" }).catch(() => setWindowError(true));
+          }}>
+          <PictureInPicture2 size={16} /> Floating timer
+        </button>
+      )}
+      {windowError && <p role="alert" className="text-sm form-error">Could not open the floating timer.</p>}
       <p className="mt-6 text-center text-xs tracking-wide text-muted">
         Focus · Rest · Repeat
       </p>
