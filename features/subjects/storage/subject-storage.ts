@@ -161,3 +161,27 @@ export function changeReview(subjectId: string, change: ReviewChange): string | 
   }
   return saveSubjects(subjects.map(item => item.id === subjectId ? { ...item, reviews } : item));
 }
+
+export function importReviews(subjectId: string, cards: readonly Pick<ReviewItem, "prompt" | "answer">[]) {
+  const subjects = parseSubjects(readSubjects());
+  if (!subjects) return "Your saved subjects could not be read.";
+  const target = subjects.find(subject => subject.id === subjectId);
+  if (!target) return "Choose an existing subject.";
+  if (!cards.length) return "No new cards to import.";
+
+  // Recheck against current storage in case another window changed the deck after preview.
+  const existing = target.reviews ?? [];
+  const seen = new Set(existing.map(item => JSON.stringify([item.prompt.trim(), item.answer.trim()])));
+  const today = localDay();
+  const reviews = [...existing];
+  for (const card of cards) {
+    const prompt = card.prompt.trim();
+    const answer = card.answer.trim();
+    if (!prompt || !answer) return "Every card needs a question and an answer.";
+    const key = JSON.stringify([prompt, answer]);
+    if (seen.has(key)) return "The deck changed. Reopen the preview to check for duplicates.";
+    seen.add(key);
+    reviews.push({ id: crypto.randomUUID(), prompt, answer, due: today, interval: 0 });
+  }
+  return saveSubjects(subjects.map(subject => subject === target ? { ...subject, reviews } : subject));
+}

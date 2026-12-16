@@ -1,4 +1,5 @@
 mod backup;
+mod cards;
 mod desktop;
 use tauri::Manager;
 
@@ -8,6 +9,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             backup::save_backup,
             backup::open_backup,
+            cards::open_card_csv,
             desktop::sync_timer,
             desktop::timer_view,
             desktop::timer_window

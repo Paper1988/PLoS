@@ -3,6 +3,7 @@ import {
   Timer,
   CalendarDays,
   BookOpen,
+  Layers,
   ChartNoAxesCombined,
   Settings,
   type LucideIcon,
@@ -34,6 +35,11 @@ export const NAVIGATION: NavigationItem[] = [
     label: "Subjects",
     href: "/subjects",
     icon: BookOpen,
+  },
+  {
+    label: "Reviews",
+    href: "/reviews",
+    icon: Layers,
   },
   {
     label: "Insights",

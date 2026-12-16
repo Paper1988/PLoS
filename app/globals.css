@@ -166,3 +166,46 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Both faces occupy the same grid cell so long answers never shift the deck on flip. */
+.flashcard {
+  perspective: 1100px;
+  cursor: pointer;
+}
+
+.flashcard-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  transform-style: preserve-3d;
+}
+
+.flashcard-sheet[data-back="true"], .flashcard-face:last-child {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--border), 0 6px 16px rgb(0 0 0 / 5%);
+}
+
+.flashcard-face:last-child {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flashcard-sheet { transition: transform 300ms var(--ease-settle); }
+  .flashcard { transition: translate 160ms var(--ease-settle), scale 120ms; }
+  .flashcard:enabled:active { scale: 0.99; }
+  @media (hover: hover) {
+    .flashcard:hover { translate: 0 -2px; }
+  }
+}
