@@ -1,3 +1,4 @@
+import { workspaceStorage } from "../../../lib/storage";
 import { DEFAULT_LOOP_CONFIG, type LoopConfig } from "../engine";
 
 export interface TimerSettings {
@@ -37,7 +38,7 @@ export function validSettings(value: unknown): value is TimerSettings {
 
 export function loadTimerSettings(): TimerSettings | null {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? "null");
+    const saved = JSON.parse(workspaceStorage().getItem(KEY) ?? "null");
     return validSettings(saved) ? saved : null;
   } catch {
     return null;
@@ -46,7 +47,7 @@ export function loadTimerSettings(): TimerSettings | null {
 
 export function saveTimerSettings(settings: TimerSettings) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(settings));
+    workspaceStorage().setItem(KEY, JSON.stringify(settings));
     return true;
   } catch {
     return false;

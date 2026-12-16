@@ -1,3 +1,4 @@
+import { desktopStorage, workspaceStorage, type Changes, type WorkspaceStorage as LocalData } from "../../lib/storage";
 import { MAX_WIDTH, MIN_EXPANDED } from "../../components/layout/sidebar-width";
 import { appearanceKey } from "../../config/appearance";
 import { pause } from "../focus/engine";
@@ -15,13 +16,15 @@ const plan = "plos:planned-session:v1:";
 const focus = "plos:focus-session:v1:";
 const loop = "plos:completed-loop:v1:";
 const keys = new Set([subjects, timer, settings, sidebar, appearanceKey]);
-type LocalData = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
+function isBackupKey(key: string) {
+  return keys.has(key) || [plan, focus, loop].some(prefix => key.startsWith(prefix));
+}
 
 function read(storage: LocalData) {
   const data = new Map<string, string>();
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
-    if (!key || !(keys.has(key) || [plan, focus, loop].some(prefix => key.startsWith(prefix)))) continue;
+    if (!key || !isBackupKey(key)) continue;
     const value = storage.getItem(key);
     if (value !== null) data.set(key, value);
   }
@@ -36,12 +39,26 @@ export function previewBackup(text: string) {
   const file = JSON.parse(text);
   check(file?.format === "PLoS" && file.version === 1 && typeof file.createdAt === "string" &&
     new Date(file.createdAt).toISOString() === file.createdAt && Array.isArray(file.entries) && file.entries.length);
+  return { createdAt: new Date(file.createdAt), ...validateEntries(file.entries, false) };
+}
+
+// Live records use the same validators as backups but keep running deadlines.
+// Unknown PLōS records are carried over verbatim for forward compatibility.
+export function validateWorkspace(records: Record<string, string>) {
+  const rows = Object.entries(records);
+  for (const [key, value] of rows) {
+    check(key.startsWith("plos:") && typeof value === "string");
+  }
+  validateEntries(rows.filter(([key]) => isBackupKey(key)), true);
+}
+
+function validateEntries(rows: unknown[], live: boolean) {
   const entries = new Map<string, string>();
   const summary = {
     names: [] as string[], goals: 0, reviews: 0, plans: 0, sessions: 0, loops: 0,
     preferences: defaults, timerStatus: "idle", theme: "system",
   };
-  for (const entry of file.entries) {
+  for (const entry of rows) {
     check(Array.isArray(entry) && entry.length === 2);
     const [key, raw] = entry;
     check(typeof key === "string" && typeof raw === "string" && !entries.has(key));
@@ -65,7 +82,7 @@ export function previewBackup(text: string) {
         check(Number.isInteger(value.expanded) && value.expanded >= MIN_EXPANDED &&
           value.expanded <= MAX_WIDTH && typeof value.collapsed === "boolean");
       } else if (key === timer) {
-        check(value.version === 1 && isLoopState(value.state) && value.state.status !== "running" &&
+        check(value.version === 1 && isLoopState(value.state) && (live || value.state.status !== "running") &&
           (value.session == null || isFocusSession(value.session)));
         summary.timerStatus = value.state.status;
       } else {
@@ -87,7 +104,7 @@ export function previewBackup(text: string) {
       }
     }
   }
-  return { createdAt: new Date(file.createdAt), summary, entries };
+  return { summary, entries };
 }
 
 export function exportBackup(storage: LocalData, now = Date.now()) {
@@ -129,5 +146,20 @@ export function restoreBackup(storage: LocalData, text: string) {
       throw new Error("Restore failed and some original data could not be recovered. Keep your backup file.");
     }
     throw new Error("Restore failed. Your original data is unchanged. Check available storage.");
+  }
+}
+
+export async function restoreWorkspace(text: string) {
+  const store = desktopStorage();
+  if (!store) return restoreBackup(workspaceStorage(), text);
+  const { entries } = previewBackup(text);
+  const changes: Changes = Object.fromEntries(entries);
+  for (const key of read(store).keys()) {
+    if (!entries.has(key)) changes[key] = null;
+  }
+  try {
+    await store.replace(changes);
+  } catch {
+    throw new Error("Restore could not be confirmed. Check disk space and reopen PLōS before retrying.");
   }
 }

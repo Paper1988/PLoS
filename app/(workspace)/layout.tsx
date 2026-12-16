@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { StorageGate } from "@/features/desktop/storage-gate";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 
@@ -13,18 +14,20 @@ export default function WorkspaceLayout({
   children: ReactNode;
 }>) {
   return (
-    <StudyLoopProvider>
-      <div className="flex min-h-dvh">
-        <Sidebar />
+    <StorageGate>
+      <StudyLoopProvider>
+        <div className="flex min-h-dvh">
+          <Sidebar />
 
-        <div className="min-w-0 flex-1">
-          <Header />
+          <div className="min-w-0 flex-1">
+            <Header />
 
-          <main className="mx-auto w-full max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
-            {children}
-          </main>
+            <main className="mx-auto w-full max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
-    </StudyLoopProvider>
+      </StudyLoopProvider>
+    </StorageGate>
   );
 }

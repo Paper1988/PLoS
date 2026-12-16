@@ -85,7 +85,7 @@ export function Sidebar() {
           <nav aria-label="Settings navigation">
             {SECONDARY_NAVIGATION.map(item => <SidebarItem key={item.href} item={item} compact={compact} />)}
           </nav>
-          {!compact && <p className="motion-enter mt-5 px-3 text-xs text-muted">PLōS · v0.2.1</p>}
+          {!compact && <p className="motion-enter mt-5 px-3 text-xs text-muted">PLōS · v0.3.0</p>}
         </div>
       </div>
       <div role="separator" tabIndex={0} aria-label="Sidebar width" aria-controls="workspace-sidebar"

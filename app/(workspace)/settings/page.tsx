@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { BackupPanel } from "@/features/backup/backup-panel";
+import { flushStorage } from "@/lib/storage";
 import { useStudyLoopContext } from "@/features/focus/providers/study-loop-provider";
 import { MAX_MINUTES, MAX_SESSIONS } from "@/features/focus/storage/timer-settings";
 
@@ -27,7 +28,7 @@ export default function SettingsPage() {
     return () => window.clearTimeout(timeout);
   }, [feedback]);
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const error = loop.updateSettings({
@@ -37,7 +38,12 @@ export default function SettingsPage() {
       repetitions: Number(data.get("repetitions")), sound: data.has("sound"),
       ...(loop.desktop && Object.fromEntries(alerts.map(([key]) => [key, data.has(key)]))),
     });
-    setFeedback({ message: error ?? "Settings saved.", error: !!error });
+    try {
+      if (!error) await flushStorage();
+      setFeedback({ message: error ?? "Settings saved.", error: !!error });
+    } catch {
+      setFeedback({ message: "Settings could not be saved. Retry the pending changes.", error: true });
+    }
   }
 
   return (

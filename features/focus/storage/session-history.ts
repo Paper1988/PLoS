@@ -1,3 +1,5 @@
+import { workspaceStorage } from "../../../lib/storage";
+
 export interface SessionSubject {
   readonly id: string;
   readonly name: string;
@@ -40,7 +42,7 @@ export function isFocusSession(value: unknown): value is FocusSession {
 export function saveHistoryRecord(record: CompletedSession | LoopCompletion) {
   try {
     const prefix = "duration" in record ? PREFIX : LOOP_PREFIX;
-    window.localStorage.setItem(prefix + record.id, JSON.stringify(record));
+    workspaceStorage().setItem(prefix + record.id, JSON.stringify(record));
     window.dispatchEvent(new Event(CHANGED));
     return true;
   } catch {
@@ -52,7 +54,7 @@ export function readHistory(): StudyHistory | null {
   try {
     const sessions: CompletedSession[] = [];
     const loopEnds: number[] = [];
-    const storage = window.localStorage;
+    const storage = workspaceStorage();
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (!key || (!key.startsWith(PREFIX) && !key.startsWith(LOOP_PREFIX))) continue;

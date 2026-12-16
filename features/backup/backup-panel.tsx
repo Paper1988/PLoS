@@ -3,7 +3,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { exportBackup, previewBackup, restoreBackup } from "./backup";
+import { workspaceStorage } from "../../lib/storage";
+import { exportBackup, previewBackup, restoreWorkspace } from "./backup";
 
 const button = "inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-background disabled:opacity-50";
 
@@ -22,7 +23,7 @@ export function BackupPanel() {
     setSaved(false);
     setError("");
     try {
-      const text = exportBackup(window.localStorage);
+      const text = exportBackup(workspaceStorage());
       if (isTauri()) {
         setLoading(true);
         setSaved(await invoke<boolean>("save_backup", { text }));
@@ -69,12 +70,14 @@ export function BackupPanel() {
     }
   }
 
-  function restore() {
-    if (!preview) return;
+  async function restore() {
+    if (!preview || loading) return;
+    setLoading(true);
     try {
-      restoreBackup(window.localStorage, preview.text);
+      await restoreWorkspace(preview.text);
       window.location.reload();
     } catch (cause) {
+      setLoading(false);
       setError(cause instanceof Error ? cause.message : "Could not access local storage.");
     }
   }
@@ -119,8 +122,8 @@ export function BackupPanel() {
           <p>Restoring will replace all PLōS data on this device, including the current timer and settings.
             Close other PLōS tabs first. Export a copy above to keep your current data.</p>
           <div className="flex flex-wrap gap-3">
-            <button className={button} onClick={() => { setPreview(null); setError(""); }}>Cancel</button>
-            <button className="rounded-xl bg-foreground px-4 py-2.5 font-medium text-background" onClick={restore}>
+            <button className={button} disabled={loading} onClick={() => { setPreview(null); setError(""); }}>Cancel</button>
+            <button className="rounded-xl bg-foreground px-4 py-2.5 font-medium text-background" disabled={loading} onClick={restore}>
               Replace data and restore
             </button>
           </div>

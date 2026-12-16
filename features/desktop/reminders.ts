@@ -1,3 +1,4 @@
+import { workspaceStorage } from "../../lib/storage";
 import { localDay } from "../goals/daily-goal";
 import { readPlan } from "../planner/storage/plan-storage";
 import { parseSubjects, readSubjects } from "../subjects/storage/subject-storage";
@@ -14,13 +15,13 @@ export function checkReminders(
   let next = settings.reviewNotifications ? morning.getTime() : Infinity;
   const key = "plos:desktop-reminders:v1";
   try {
-    const saved = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    const saved = JSON.parse(workspaceStorage().getItem(key) ?? "null");
     const sent = new Set<string>(saved?.day === today && Array.isArray(saved.ids) ? saved.ids : []);
     function once(id: string, title: string, body: string) {
       if (sent.has(id)) return;
       send(title, body);
       sent.add(id);
-      window.localStorage.setItem(key, JSON.stringify({ day: today, ids: [...sent] }));
+      workspaceStorage().setItem(key, JSON.stringify({ day: today, ids: [...sent] }));
     }
 
     if (settings.reviewNotifications && now.getHours() >= 9 && !sent.has("reviews")) {

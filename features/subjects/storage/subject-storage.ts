@@ -1,3 +1,4 @@
+import { workspaceStorage } from "../../../lib/storage";
 import { isReviewItem, nextReview, type Rating, type ReviewItem } from "../../reviews/schedule";
 import { localDay } from "../../goals/daily-goal";
 
@@ -14,7 +15,7 @@ const CHANGED = "plos:subjects-changed";
 
 export function readSubjects(): string | null {
   try {
-    return window.localStorage.getItem(KEY) ?? "[]";
+    return workspaceStorage().getItem(KEY) ?? "[]";
   } catch {
     return null;
   }
@@ -116,7 +117,7 @@ export function changeSubject(change: Change): string | null {
 
 function saveSubjects(next: Subject[]) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(next));
+    workspaceStorage().setItem(KEY, JSON.stringify(next));
   } catch {
     return "Your change could not be saved on this device. Please try again.";
   }

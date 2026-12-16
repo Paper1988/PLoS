@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { ArrowUpRight, Pause, Play, RotateCcw, X } from "lucide-react";
-import { useAppearance } from "@/components/layout/use-appearance";
+import { applyTheme } from "@/components/layout/use-appearance";
 import type { LoopStatus } from "@/features/focus/engine";
 import { formatDuration } from "@/lib/format-duration";
 
@@ -13,7 +13,23 @@ type View = {
 };
 
 export default function FloatingTimer() {
-  useAppearance();
+  useEffect(() => {
+    if (!isTauri()) return;
+    let closed = false;
+    let received = false;
+    const listening = listen<string | null>("storage-theme", ({ payload }) => {
+      received = true;
+      if (!closed) applyTheme(payload);
+    });
+    void listening.then(async () => {
+      const theme = await invoke<string | null>("storage_theme");
+      if (!closed && !received) applyTheme(theme);
+    }).catch(() => { /* Fall back to the system appearance. */ });
+    return () => {
+      closed = true;
+      void listening.then(unlisten => unlisten());
+    };
+  }, []);
   const [view, setView] = useState<View | null>(null);
   useEffect(() => {
     if (!isTauri()) return;

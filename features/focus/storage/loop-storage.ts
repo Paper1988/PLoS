@@ -1,3 +1,4 @@
+import { workspaceStorage } from "../../../lib/storage";
 import { isFocusSession, type FocusSession } from "./session-history";
 import type { LoopState, LoopStatus } from "../engine";
 
@@ -52,7 +53,7 @@ export function isLoopState(value: unknown): value is LoopState {
 export function loadLoopState(): { state: LoopState | null; session?: FocusSession | null; storageError: boolean } {
   let raw: string | null;
   try {
-    raw = window.localStorage.getItem(STORAGE_KEY);
+    raw = workspaceStorage().getItem(STORAGE_KEY);
   } catch {
     return { state: null, storageError: true };
   }
@@ -83,7 +84,7 @@ export function saveLoopState(state: LoopState, session: FocusSession | null = n
       session,
     };
 
-    window.localStorage.setItem(
+    workspaceStorage().setItem(
       STORAGE_KEY,
       JSON.stringify(data),
     );
@@ -96,7 +97,7 @@ export function saveLoopState(state: LoopState, session: FocusSession | null = n
 
 export function clearLoopState(): boolean {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    workspaceStorage().removeItem(STORAGE_KEY);
 
     return true;
   } catch {

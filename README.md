@@ -10,7 +10,7 @@ PLōS 是一套以本機儲存為主的個人學習系統。從今天要讀的�
 
 在 Apple Silicon Mac 下載對應的 `.dmg`，開啟後把 PLOS 拖到「應用程式」。請先閱讀該版本的簽章與公證說明。若有附上 `SHA256SUMS.txt`，可將它與安裝檔放在同一目錄，執行 `shasum -a 256 -c SHA256SUMS.txt` 核對檔案。
 
-**v0.2.0** 新增選單列計時器、浮動視窗、背景執行與桌面通知，也支援翻卡複習與 CSV 批次匯入。
+**v0.3.0** 開發版改用 SQLite 儲存桌面資料。從舊版升級前，建議先匯出一份 `.plos` 備份，再從選單列選擇 **Quit PLōS** 完整退出舊版。
 
 ## 第一次使用
 
@@ -49,7 +49,19 @@ PLōS 是一套以本機儲存為主的個人學習系統。從今天要讀的�
 
 ## 資料與備份
 
-資料保存在目前瀏覽器或桌面應用程式的 Local Storage。不同瀏覽器、裝置與桌面版各自儲存，不會自動同步。清除網站資料或移除應用程式資料之前，請先備份。
+桌面版使用本機 SQLite，網頁版使用目前瀏覽器的 Local Storage。不同瀏覽器、裝置、桌面開發版與正式版各自儲存。需要搬移資料時，請使用 `.plos` 匯出和還原。
+
+### 從舊版升級
+
+第一次在同一個使用者帳號與桌面環境啟動時，PLōS 會驗證舊資料、自動遷移並逐筆比對。正在倒數的計時器沿用原截止時間。成功後只讀寫 SQLite，即使刪光科目也不會再次匯入。舊版 Local Storage 會原樣保留，降版後所做的變更不會同步到 SQLite。
+
+macOS 正式版資料夾為 `~/Library/Application Support/plos.com.tauri.dev/`，開發版使用其中的 `dev/`。其他平台使用 Tauri 的 AppData 路徑。
+
+- `plos.db` 是目前的資料庫。若舊版有資料，遷移前會另存 `pre-sqlite-v1.json`，用於復原原始紀錄。請妥善保管，這份未加密的快照無法直接在 Settings 匯入。
+- 無法讀取或驗證工作區時，程式會停止載入以保護資料。請保留原始檔案，確認磁碟空間、寫入權限及其他 PLōS 視窗後重試。
+- 寫入失敗時請保持程式開啟，先到 Settings 匯出備份，再按 **Retry save**。重新載入會放棄尚未寫入的變更。正常退出會等待待寫資料儲存完畢。
+
+### 手動備份
 
 - **Settings → Local backup → Export backup** 會產生未加密的 `.plos` 檔案。正在倒數的階段會在備份中暫停，現有倒數繼續執行。
 - **Import backup** 會先驗證檔案並顯示預覽。按 **Replace data and restore** 後會取代目前工作區的資料。請先關閉其他 PLōS 分頁並另存現有資料。
@@ -85,4 +97,5 @@ pnpm tauri build --bundles app,dmg
 - `app/(workspace)` 包含主工作區頁面，`app/floating` 是獨立的浮動視窗。
 - `features/focus/engine` 負責時間與階段轉換，`features/focus/store` 負責本機儲存、歷史紀錄及 React 訂閱。
 - `features/desktop` 連接計時器、排程及提醒。原生選單列依相同截止時間顯示倒數，浮動視窗透過事件操作主工作區。
+- `lib/storage.ts` 提供共用儲存介面。`features/desktop` 在工作區掛載前載入快照，將同一輪操作的變更合併提交。`src-tauri/src/storage.rs` 用 SQLite 交易與版本檢查防止舊視窗覆寫較新的資料。
 - `src-tauri/src` 包含 Rust 桌面程式、視窗生命週期與原生備份對話框。

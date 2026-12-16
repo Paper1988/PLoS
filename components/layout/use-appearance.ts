@@ -1,5 +1,6 @@
 "use client";
 
+import { workspaceStorage } from "../../lib/storage";
 import { useSyncExternalStore } from "react";
 import { appearanceKey } from "@/config/appearance";
 
@@ -10,7 +11,7 @@ function getTheme() {
   return value === "light" || value === "dark" ? value : "system";
 }
 
-function applyTheme(value: string | null) {
+export function applyTheme(value: string | null) {
   if (value === "light" || value === "dark") document.documentElement.dataset.theme = value;
   else delete document.documentElement.dataset.theme;
 }
@@ -32,8 +33,8 @@ function subscribe(notify: () => void) {
 export function chooseTheme(value: string) {
   applyTheme(value);
   try {
-    if (value === "system") localStorage.removeItem(appearanceKey);
-    else localStorage.setItem(appearanceKey, value);
+    if (value === "system") workspaceStorage().removeItem(appearanceKey);
+    else workspaceStorage().setItem(appearanceKey, value);
   } catch { /* Keep the selection for the current visit. */ }
   window.dispatchEvent(new Event(changed));
 }

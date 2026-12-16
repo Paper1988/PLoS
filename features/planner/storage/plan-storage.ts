@@ -1,3 +1,4 @@
+import { workspaceStorage } from "../../../lib/storage";
 import { validPhases } from "../recommendation";
 import type { StudyPhase } from "../../focus/engine";
 import { localDay } from "../../goals/daily-goal";
@@ -28,7 +29,7 @@ export function validDetails(details: Details) {
 
 export function readPlan(): PlannedSession[] | null {
   try {
-    const storage = window.localStorage;
+    const storage = workspaceStorage();
     const sessions: PlannedSession[] = [];
     for (let index = 0; index < storage.length; index++) {
       const key = storage.key(index);
@@ -54,12 +55,12 @@ export function saveSession(details: Details, editingId?: string): string | null
   const subject = subjects.find(item => item.id === details.subjectId);
   if (!subject) return "Choose an existing subject.";
   try {
-    if (editingId && window.localStorage.getItem(PREFIX + editingId) === null) {
+    if (editingId && workspaceStorage().getItem(PREFIX + editingId) === null) {
       return "This session has already been removed.";
     }
     const id = editingId ?? crypto.randomUUID();
     const session: PlannedSession = { ...details, id, subjectName: subject.name };
-    window.localStorage.setItem(PREFIX + id, JSON.stringify(session));
+    workspaceStorage().setItem(PREFIX + id, JSON.stringify(session));
     window.dispatchEvent(new Event(CHANGED));
     return null;
   } catch {
@@ -69,7 +70,7 @@ export function saveSession(details: Details, editingId?: string): string | null
 
 export function removeSession(id: string): string | null {
   try {
-    window.localStorage.removeItem(PREFIX + id);
+    workspaceStorage().removeItem(PREFIX + id);
     window.dispatchEvent(new Event(CHANGED));
     return null;
   } catch {

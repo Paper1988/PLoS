@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.2.1"
+version = "0.3.0"
 description = "PLōS learning workspace"
 authors = ["Paper1988"]
 license = ""
@@ -26,6 +26,7 @@ tauri-plugin-log = "2"
 tauri-plugin-notification = "2"
 rfd = { version = "0.18", default-features = false, features = ["gtk3", "common-controls-v6"] }
 tempfile = "3"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 dispatch2 = "0.3"

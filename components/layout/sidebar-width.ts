@@ -1,3 +1,5 @@
+import { workspaceStorage } from "../../lib/storage";
+
 export const RAIL_WIDTH = 64;
 export const MIN_EXPANDED = 160;
 export const MAX_WIDTH = 384;
@@ -18,7 +20,7 @@ function createWidthStore() {
     if (!loaded) {
       loaded = true;
       try {
-        const saved = JSON.parse(window.localStorage.getItem(KEY) ?? "null");
+        const saved = JSON.parse(workspaceStorage().getItem(KEY) ?? "null");
         if (saved && Number.isInteger(saved.expanded) && saved.expanded >= MIN_EXPANDED &&
             saved.expanded <= MAX_WIDTH && typeof saved.collapsed === "boolean") {
           value = { expanded: saved.expanded, collapsed: saved.collapsed };
@@ -35,7 +37,7 @@ function createWidthStore() {
     if (value.collapsed === collapsed && value.expanded === expanded) return;
     value = { expanded, collapsed };
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(value));
+      workspaceStorage().setItem(KEY, JSON.stringify(value));
     } catch { /* Keep the current width for this workspace visit. */ }
     for (const notify of listeners) notify();
   }
