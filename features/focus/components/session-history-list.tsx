@@ -15,7 +15,7 @@ export function SessionHistoryList() {
         {history === undefined ? <p role="status" className="p-5 text-sm text-muted">Loading sessions…</p>
           : history === null ? <p role="alert" className="p-5 text-sm">Your session history could not be read.</p>
           : history.sessions.length === 0 ? <p className="p-5 text-sm text-muted">Completed focus sessions will appear here.</p>
-          : <ol className="divide-y divide-border">
+          : <ol className="motion-list divide-y divide-border">
               {history.sessions.map(session => (
                 <li key={session.id} className="flex items-center justify-between gap-4 px-5 py-4">
                   <div className="min-w-0">

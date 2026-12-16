@@ -9,7 +9,7 @@ export function ThemePicker() {
 
   return (
     <label title="Appearance" className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-primary/15 hover:text-foreground focus-within:ring-2 focus-within:ring-primary">
-      <Icon aria-hidden="true" size={18} strokeWidth={1.75} />
+      <Icon className="motion-swap" aria-hidden="true" size={18} strokeWidth={1.75} />
       <select aria-label="Appearance" value={theme} onChange={event => chooseTheme(event.target.value)}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
         <option value="system">System</option>

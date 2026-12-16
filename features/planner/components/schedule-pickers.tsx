@@ -55,7 +55,7 @@ export function SchedulePickers({ day, time, onDay, onTime }: {
         {mode === "date" ? <>
           <div className="mb-2 flex items-center justify-between">
             <button type="button" aria-label="Previous month" className={iconButton} onClick={() => setMonth(new Date(year, m - 1, 1))}><ChevronLeft size={16} /></button>
-            <span aria-live="polite" className="text-sm font-medium">{month.toLocaleDateString("en", { month: "long", year: "numeric" })}</span>
+            <span aria-live="polite" className="text-sm font-medium"><span key={year * 12 + m} className="motion-enter block">{month.toLocaleDateString("en", { month: "long", year: "numeric" })}</span></span>
             <button type="button" aria-label="Next month" className={iconButton} onClick={() => setMonth(new Date(year, m + 1, 1))}><ChevronRight size={16} /></button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-sm">

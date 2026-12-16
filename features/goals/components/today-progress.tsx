@@ -34,7 +34,11 @@ function GoalRow({ subject, target, day, trackedMinutes }: {
         </span>
       </div>
       <progress aria-label={`${subject.name} daily progress`} max={target} value={Math.min(minutes, target)}
-        className="block h-2 w-full overflow-hidden rounded-full accent-primary" />
+        className="sr-only" />
+      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-border">
+        <div className="motion-fill h-full rounded-full bg-primary"
+          style={{ transform: `scaleX(${Math.min(1, minutes / target)})` }} />
+      </div>
       <form onSubmit={save} className="flex flex-wrap items-center gap-3 text-sm">
         <label htmlFor={`minutes-${subject.id}`}>Minutes studied today</label>
         <input id={`minutes-${subject.id}`} type="number" min="0" step="1" required
@@ -71,7 +75,7 @@ export function TodayProgress() {
         ].map(({ label, value }) => (
           <div key={label} className="rounded-xl border border-border bg-surface p-5">
             <p className="text-sm text-muted">{label}</p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
+            <p key={value} className="motion-enter mt-2 text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
           </div>
         ))}
       </section>

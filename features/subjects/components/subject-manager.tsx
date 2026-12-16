@@ -1,5 +1,7 @@
 "use client";
 
+import { listMotion } from "@/lib/list-motion";
+
 import { useRef, useState, type FormEvent } from "react";
 import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import {
@@ -57,7 +59,7 @@ export function SubjectManager() {
   return (
     <div className="space-y-6">
       <form onSubmit={submit} className="space-y-4 rounded-2xl border border-border bg-surface p-6">
-        <label htmlFor="subject-name" className="block text-sm font-medium">
+        <label key={editing} htmlFor="subject-name" className="motion-enter block text-sm font-medium">
           {editing === null ? "Subject name" : "Edit subject name"}
         </label>
         <div className="flex flex-wrap gap-3">
@@ -88,16 +90,16 @@ export function SubjectManager() {
       {subjects === undefined ? <p role="status" className="text-sm text-muted">Loading subjects…</p>
         : subjects === null ? <p role="alert">Your saved subjects could not be read on this device.</p>
         : subjects.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface px-6 py-10 text-center">
+          <div className="motion-enter rounded-2xl border border-border bg-surface px-6 py-10 text-center">
             <BookOpen aria-hidden="true" className="mx-auto mb-3 text-muted" strokeWidth={1.5} />
             <p className="text-sm text-muted">No subjects yet.</p>
           </div>
         ) : (
-          <ul aria-label="Your subjects" className="divide-y divide-border rounded-2xl border border-border bg-surface">
+          <ul ref={listMotion} aria-label="Your subjects" className="motion-list divide-y divide-border rounded-2xl border border-border bg-surface">
             {subjects.map(subject => (
               <li key={subject.id} className="flex items-center gap-3 px-4 py-3 sm:px-6">
                 <span className="rounded-lg bg-primary/20 p-2"><BookOpen size={18} aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1 wrap-anywhere font-medium">{subject.name}
+                <span key={JSON.stringify([subject.name, subject.targetMinutes])} className="motion-enter min-w-0 flex-1 wrap-anywhere font-medium">{subject.name}
                   {subject.targetMinutes && <span className="block text-xs font-normal text-muted">{subject.targetMinutes} min daily</span>}
                 </span>
                 <button type="button" aria-label={`Edit ${subject.name}`} onClick={() => edit(subject)} className={iconButton}>

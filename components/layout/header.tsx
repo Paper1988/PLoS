@@ -30,7 +30,7 @@ export function Header() {
       border-b border-border bg-surface/90 backdrop-blur-md">
       <div className="flex h-16 items-center
         justify-between px-6">
-        <h1 className="text-sm font-medium">
+        <h1 key={pathname} className="motion-enter text-sm font-medium">
           {currentPage?.label ?? "PLōS"}
         </h1>
 

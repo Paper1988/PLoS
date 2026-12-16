@@ -70,7 +70,7 @@ export function FocusTimer() {
           Study loop
         </p>
 
-        <h2 className="mt-2 text-xl font-medium tracking-tight">
+        <h2 key={label} className="motion-enter mt-2 text-xl font-medium tracking-tight">
           {isCompleted
             ? "Well done."
             : currentPhase.type === "focus"
@@ -125,8 +125,10 @@ export function FocusTimer() {
 		  disabled={!loop.isHydrated}
           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-3 text-sm font-medium text-background transition-opacity hover:opacity-85"
         >
-          {isRunning ? <Pause size={16} /> : <Play size={16} />}
-          {buttonLabel}
+          <span key={buttonLabel} className="motion-swap inline-flex items-center gap-2">
+            {isRunning ? <Pause size={16} /> : <Play size={16} />}
+            {buttonLabel}
+          </span>
         </button>
 
         <button

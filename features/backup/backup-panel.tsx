@@ -98,7 +98,7 @@ export function BackupPanel() {
         }} />
       </div>
       {preview && summary && (
-        <div aria-live="polite" className="space-y-4 border-t border-border pt-5 text-sm">
+        <div aria-live="polite" className="motion-enter space-y-4 border-t border-border pt-5 text-sm">
           <div>
             <h4 className="font-medium">Backup preview</h4>
             <p className="mt-1 break-all text-muted">{preview.name} · {preview.data.createdAt.toLocaleString()}</p>

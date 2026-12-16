@@ -1,5 +1,7 @@
 "use client";
 
+import { listMotion } from "@/lib/list-motion";
+
 import { SchedulePickers } from "./schedule-pickers";
 import { useRouter } from "next/navigation";
 import { useStudyLoopContext } from "../../focus/providers/study-loop-provider";
@@ -54,7 +56,7 @@ function SessionForm({ subjects, day, editing, onFinish }: {
 
   return (
     <form onSubmit={submit} className="space-y-5 rounded-2xl border border-border bg-surface p-6">
-      <h3 className="text-xl font-medium tracking-tight">{editing ? "Edit session" : "Schedule a session"}</h3>
+      <h3 className="motion-enter text-xl font-medium tracking-tight">{editing ? "Edit session" : "Schedule a session"}</h3>
       <label className="block text-sm font-medium">Subject
         <select className={field} name="subject" required defaultValue={editing?.subjectId ?? ""}>
           <option value="">Choose a subject</option>
@@ -73,7 +75,7 @@ function SessionForm({ subjects, day, editing, onFinish }: {
           <input type="checkbox" checked={useBreaks} onChange={event => setUseBreaks(event.target.checked)} />
           Use recommended focus and break intervals
         </label>
-        <p aria-live="polite" className="text-muted">{useBreaks ? describePhases(phases) : `${minutes} min focus`}</p>
+        <p aria-live="polite" className="text-muted"><span key={String(useBreaks)} className="motion-enter block">{useBreaks ? describePhases(phases) : `${minutes} min focus`}</span></p>
       </fieldset>}
       <div className="flex gap-3">
         <button className="rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background">{editing ? "Save changes" : "Schedule session"}</button>
@@ -136,7 +138,7 @@ export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
       )}
       {!todayOnly && subjects === null && <p role="alert">Your subjects could not be read on this device.</p>}
       <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-xl font-medium tracking-tight">{todayOnly ? "Today’s plan" : "Scheduled sessions"}</h3>
+        <h3 className="motion-enter text-xl font-medium tracking-tight">{todayOnly ? "Today’s plan" : "Scheduled sessions"}</h3>
         {todayOnly && <Link href="/planner" className="text-sm underline underline-offset-4">Open planner</Link>}
       </div>
       {error && <p role="alert" className="text-sm form-error">{error}</p>}
@@ -146,20 +148,20 @@ export function StudyPlan({ todayOnly = false }: { todayOnly?: boolean }) {
         : visible.length === 0 ? <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
             {todayOnly ? "No sessions scheduled for today." : "No sessions scheduled yet."}
           </p>
-        : <ol className="divide-y divide-border rounded-xl border border-border bg-surface">
+        : <ol ref={listMotion} className="motion-list divide-y divide-border rounded-xl border border-border bg-surface">
             {visible.map(session => {
               const name = subjects?.find(subject => subject.id === session.subjectId)?.name ?? session.subjectName;
               const completed = completedIds.has(session.id);
               const active = timer.session?.plannedSessionId === session.id;
               return (
                 <li key={session.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-                  <time dateTime={`${session.day}T${session.time}`} className="rounded-lg bg-primary/20 px-3 py-2 text-sm tabular-nums">{session.time}</time>
+                  <time key={session.day + session.time} className="motion-swap rounded-lg bg-primary/20 px-3 py-2 text-sm tabular-nums" dateTime={`${session.day}T${session.time}`}>{session.time}</time>
                   <div className="min-w-0 flex-1">
                     <p className="wrap-anywhere font-medium">{name}</p>
                     <p className="text-xs text-muted">{!todayOnly && `${session.day} · `}{session.minutes} min</p>
                     {session.phases && session.phases.length > 1 && <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Session structure</summary><p className="mt-1">{describePhases(session.phases)}</p></details>}
                   </div>
-                  {completed && <span className="text-sm font-medium">Completed</span>}
+                  {completed && <span className="motion-enter text-sm font-medium">Completed</span>}
                   {todayOnly && !completed && <button type="button" disabled={!timer.isHydrated || !history}
                     onClick={() => startFocus(session, name)}
                     className="rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-background disabled:opacity-50">

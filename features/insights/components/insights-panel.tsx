@@ -63,7 +63,7 @@ export function InsightsPanel() {
         ].map(([label, value]) => (
           <div key={label} className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
             <dt className="text-sm text-muted">{label}</dt>
-            <dd className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+            <dd key={value} className="motion-enter mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
@@ -85,7 +85,7 @@ export function InsightsPanel() {
                 onClick={() => setSelectedDay(day === selectedDay ? "" : day)}
                 className="flex h-full min-w-0 flex-1 items-end justify-center rounded-t hover:bg-primary/10 aria-pressed:bg-primary/15">
                 <span style={{ height: duration ? `max(2px, ${duration / peak * 100}%)` : "2px" }}
-                  className={`w-3/4 max-w-14 rounded-t ${!duration ? "bg-border" : selected && selected.day !== day ? "bg-secondary" : "bg-primary"}`} />
+                  className={`motion-bar w-3/4 max-w-14 rounded-t ${!duration ? "bg-border" : selected && selected.day !== day ? "bg-secondary" : "bg-primary"}`} />
               </button>
             ))}
           </div>
@@ -95,7 +95,7 @@ export function InsightsPanel() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted" aria-live="polite">
           {selected ? <>
-            <span>{shortDate(selected.day)} · {formatFocusTime(selected.duration)} · {selected.sessions} {selected.sessions === 1 ? "session" : "sessions"}</span>
+            <span key={selected.day} className="motion-enter">{shortDate(selected.day)} · {formatFocusTime(selected.duration)} · {selected.sessions} {selected.sessions === 1 ? "session" : "sessions"}</span>
             <button className="font-medium text-foreground underline underline-offset-4" onClick={() => setSelectedDay("")}>Show all days</button>
           </> : <span>Select a day to see its subject breakdown.</span>}
         </div>
@@ -122,7 +122,7 @@ export function InsightsPanel() {
                   <span className="shrink-0 tabular-nums"><span className="mr-3 text-muted">{Math.round(duration / subjectTotal * 100)}%</span>{formatFocusTime(duration)}</span>
                 </div>
                 <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-background">
-                  <div style={{ width: `${duration / subjectTotal * 100}%` }} className="h-full rounded-full bg-secondary" />
+                  <div style={{ transform: `scaleX(${duration / subjectTotal})` }} className="motion-fill h-full rounded-full bg-secondary" />
                 </div>
               </li>
             ))}</ul>}

@@ -46,7 +46,7 @@ export function TimerRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - progress)}
-          className="transition-[stroke-dashoffset] duration-300"
+          className="motion-safe:transition-[stroke-dashoffset,stroke] motion-safe:duration-250 motion-safe:ease-linear"
         />
       </svg>
 
@@ -58,7 +58,7 @@ export function TimerRing({
           {formatDuration(remainingMs)}
         </span>
 
-        <span className="mt-3 text-xs uppercase tracking-widest text-muted">
+        <span key={label} className="motion-enter mt-3 text-xs uppercase tracking-widest text-muted">
           {label}
         </span>
       </div>

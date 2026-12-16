@@ -20,7 +20,7 @@ function SidebarItem({ item, compact }: { item: NavigationItem; compact: boolean
         ${compact ? "justify-center" : "gap-3 px-3"}
         ${isActive ? "bg-primary/30 text-foreground" : "text-muted hover:bg-primary/10 hover:text-foreground"}`}>
       <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-      <span className={compact ? "sr-only" : undefined}>{item.label}</span>
+      <span className={compact ? "sr-only" : "motion-enter"}>{item.label}</span>
     </Link>
   );
 }
@@ -65,7 +65,7 @@ export function Sidebar() {
   const ToggleIcon = compact ? PanelLeftOpen : PanelLeftClose;
 
   return (
-    <aside id="workspace-sidebar" aria-label="Workspace sidebar" style={{ width }}
+    <aside id="workspace-sidebar" aria-label="Workspace sidebar" style={{ width }} data-animate={preview === null ? "" : undefined}
       className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface md:flex
         ${preview !== null ? "select-none" : ""}`}>
       <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto py-5 ${compact || width < 200 ? "px-2" : "px-5"}`}>
@@ -77,7 +77,7 @@ export function Sidebar() {
             <ToggleIcon size={18} strokeWidth={1.75} />
           </button>
         </div>
-        {!compact && <p className="mb-3 px-3 text-xs font-medium tracking-widest text-muted">WORKSPACE</p>}
+        {!compact && <p className="motion-enter mb-3 px-3 text-xs font-medium tracking-widest text-muted">WORKSPACE</p>}
         <nav aria-label="Main navigation" className="flex flex-col gap-1">
           {NAVIGATION.map(item => <SidebarItem key={item.href} item={item} compact={compact} />)}
         </nav>
@@ -85,7 +85,7 @@ export function Sidebar() {
           <nav aria-label="Settings navigation">
             {SECONDARY_NAVIGATION.map(item => <SidebarItem key={item.href} item={item} compact={compact} />)}
           </nav>
-          {!compact && <p className="mt-5 px-3 text-xs text-muted">PLōS · v0.2.0</p>}
+          {!compact && <p className="motion-enter mt-5 px-3 text-xs text-muted">PLōS · v0.2.0</p>}
         </div>
       </div>
       <div role="separator" tabIndex={0} aria-label="Sidebar width" aria-controls="workspace-sidebar"
