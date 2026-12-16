@@ -49,6 +49,7 @@ export function connectDesktop(store: Store, selected?: SessionSubject) {
     const phase = state.phases[state.phaseIndex];
     void invoke("sync_timer", { timer: {
       status: state.status, deadline: state.deadline, remainingMs: state.remainingMs,
+      autoAdvance: !!settings.autoAdvance && state.phaseIndex + 1 < state.phases.length,
       duration: phase.duration, focus: phase.type === "focus", notify: settings.timerNotifications ?? true,
     } }).catch(error => console.error("Could not sync the desktop timer", error));
   }

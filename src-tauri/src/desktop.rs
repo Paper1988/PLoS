@@ -29,6 +29,7 @@ pub struct Timer {
     duration: u64,
     focus: bool,
     notify: bool,
+    auto_advance: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -138,10 +139,15 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     let float = item("float", "Show floating timer")?;
     let quit = item("exit", "Quit PLōS")?;
     let divider = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &control, &float, &divider, &quit])?;
+    #[cfg(target_os = "macos")]
+    let status = MenuItem::with_id(app, "status", "PLōS", false, None::<&str>)?;
+    let menu = Menu::with_items(app, &[
+        #[cfg(target_os = "macos")]
+        &status,
+        &open, &control, &float, &divider, &quit,
+    ])?;
     let tray = TrayIconBuilder::with_id("timer")
         .menu(&menu)
-        .title("PLōS")
         .on_menu_event(|app, event| match event.id().as_ref() {
             "workspace" => {
                 let _ = timer_window(app.clone(), "main");
@@ -157,6 +163,9 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             "exit" => app.exit(0),
             _ => (),
         });
+    #[cfg(target_os = "macos")]
+    let tray = tray
+        .icon_templated(tauri::include_image!("./icons/menu-bar.png"));
     #[cfg(not(target_os = "macos"))]
     let tray = tray.icon(app.default_window_icon().unwrap().clone());
     let tray = tray.build(app)?;
@@ -182,8 +191,10 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
             if changed {
                 let _ = control.set_text(view.action);
             }
-            let _ = tray.set_title(Some(&title));
+            #[cfg(target_os = "macos")]
+            let _ = status.set_text(&title);
             #[cfg(not(target_os = "macos"))]
+            let _ = tray.set_title(Some(&title));
             let _ = tray.set_tooltip(Some(&title));
             let _ = app.emit_to("floating", "timer-view", &view);
             let next = if running && delay > 0 {
@@ -208,7 +219,11 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
                         .notification()
                         .builder()
                         .title(title)
-                        .body("Open PLōS to continue when you’re ready.")
+                        .body(if timer.auto_advance {
+                            "The next session starts automatically."
+                        } else {
+                            "Open PLōS to continue when you’re ready."
+                        })
                         .show()
                     {
                         log::warn!("Timer notification failed: {err}");
@@ -244,6 +259,7 @@ mod tests {
             duration: 60000,
             focus: true,
             notify: false,
+            auto_advance: false,
         };
         assert_eq!(timer.view(0).title(), "Focus 01:00");
         assert_eq!(timer.view(60000).title(), "Focus 00:02");

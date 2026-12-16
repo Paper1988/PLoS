@@ -32,6 +32,7 @@ export default function SettingsPage() {
     const data = new FormData(event.currentTarget);
     const error = loop.updateSettings({
       ...loop.settings,
+      autoAdvance: data.has("autoAdvance"),
       focusMinutes: Number(data.get("focusMinutes")), breakMinutes: Number(data.get("breakMinutes")),
       repetitions: Number(data.get("repetitions")), sound: data.has("sound"),
       ...(loop.desktop && Object.fromEntries(alerts.map(([key]) => [key, data.has(key)]))),
@@ -56,8 +57,17 @@ export default function SettingsPage() {
             ))}
           </fieldset>
           <label className="flex items-center justify-between gap-3 border-t border-border pt-5 text-sm font-medium">
+            <span>
+              Automatically start the next session
+              <span className="mt-1 block font-normal text-muted">
+                Alternate between focus and breaks until the loop ends.
+              </span>
+            </span>
+            <input type="checkbox" name="autoAdvance" defaultChecked={loop.settings.autoAdvance ?? false} />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-sm font-medium">
             Play a sound when a focus session ends
-            <input type="checkbox" name="sound" defaultChecked={loop.settings.sound} className="size-4 accent-foreground" />
+            <input type="checkbox" name="sound" defaultChecked={loop.settings.sound} />
           </label>
           {loop.desktop && (
             <fieldset className="space-y-4">
@@ -65,8 +75,7 @@ export default function SettingsPage() {
               {alerts.map(([key, label]) => (
                 <label key={key} className="flex items-center justify-between gap-3 text-sm font-medium">
                   {label}
-                  <input type="checkbox" name={key} defaultChecked={loop.settings[key] ?? (key === "timerNotifications")}
-                    className="size-4 accent-foreground" />
+                  <input type="checkbox" name={key} defaultChecked={loop.settings[key] ?? (key === "timerNotifications")} />
                 </label>
               ))}
               <p className="text-sm text-muted">

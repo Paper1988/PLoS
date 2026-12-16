@@ -5,6 +5,7 @@ export interface TimerSettings {
   breakMinutes: number;
   repetitions: number;
   sound: boolean;
+  autoAdvance?: boolean;
   timerNotifications?: boolean;
   planNotifications?: boolean;
   reviewNotifications?: boolean;
@@ -18,6 +19,7 @@ export const defaults: TimerSettings = {
   breakMinutes: DEFAULT_LOOP_CONFIG.breakDuration / 60_000,
   repetitions: DEFAULT_LOOP_CONFIG.repetitions,
   sound: false,
+  autoAdvance: false,
 };
 
 function inRange(value: number, max: number) {
@@ -29,7 +31,7 @@ export function validSettings(value: unknown): value is TimerSettings {
   const settings = value as TimerSettings;
   return inRange(settings.focusMinutes, MAX_MINUTES) && inRange(settings.breakMinutes, MAX_MINUTES) &&
     inRange(settings.repetitions, MAX_SESSIONS) && typeof settings.sound === "boolean" &&
-    [settings.timerNotifications, settings.planNotifications, settings.reviewNotifications]
+    [settings.autoAdvance, settings.timerNotifications, settings.planNotifications, settings.reviewNotifications]
       .every(flag => flag === undefined || typeof flag === "boolean");
 }
 

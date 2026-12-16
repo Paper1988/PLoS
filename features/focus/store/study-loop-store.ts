@@ -68,7 +68,7 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
     for (const notify of listeners) notify();
   }
 
-  function persistTransition(previous: LoopState, state: LoopState, subject: SessionSubject | null, now: number) {
+  function recordTransition(previous: LoopState, state: LoopState, subject: SessionSubject | null, now: number) {
     const phase = previous.phases[previous.phaseIndex];
     if (previous.status === "running" && previous.deadline !== null && previous.deadline <= now && phase.type === "focus" &&
         (state.status === "ready" || state.status === "completed")) {
@@ -85,6 +85,13 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
       const id = session?.id ?? `legacy-${previous.deadline}-${previous.phaseIndex}`;
       pending.push({ id, completedAt: previous.deadline });
     }
+    // Only natural expiry can auto-start. Selecting a phase still waits for Start.
+    if (settings.autoAdvance && previous.status === "running" && previous.deadline !== null &&
+        previous.deadline <= now && state.status === "ready") {
+      session = { ...session, id: crypto.randomUUID(), subject: session?.subject ?? null };
+      return start(state, previous.deadline);
+    }
+
     const finalPhase = previous.phaseIndex === previous.phases.length - 1;
     if (session?.plannedSessionId && state.status !== "idle" && state.status !== "completed") {
       if (state.status === "running" && previous.status === "ready") {
@@ -96,6 +103,10 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
       session = null;
     }
 
+    return state;
+  }
+
+  function persist(state: LoopState) {
     // Archive first so a reload between writes can replay completion using the same key.
     while (pending.length) {
       if (!saveHistoryRecord(pending[0])) return false;
@@ -104,18 +115,28 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
     return saveLoopState(state, session);
   }
 
+  function applyTransition(previous: LoopState, next: LoopState, now: number,
+    subject: SessionSubject | null, storageError: boolean) {
+    if (previous === next) return publish(previous, now, storageError);
+
+    // Catch up after throttling or reload without publishing intermediate phases.
+    let state = recordTransition(previous, next, subject, now);
+    while (state.status === "running" && state.deadline !== null && state.deadline <= now) {
+      state = recordTransition(state, tick(state, now), null, now);
+    }
+    publish(state, now, !persist(state));
+  }
+
   function transition(reduce: (state: LoopState, now: number) => LoopState, subject: SessionSubject | null = null) {
     if (!snapshot.isHydrated) return;
     const now = Date.now();
-    const state = reduce(snapshot.state, now);
-    if (settings.sound && snapshot.state.status === "running" &&
-        getRemainingTime(snapshot.state, now) === 0 &&
-        snapshot.state.phases[snapshot.state.phaseIndex].type === "focus" &&
+    const previous = snapshot.state;
+    const state = reduce(previous, now);
+    if (settings.sound && previous.status === "running" &&
+        getRemainingTime(previous, now) === 0 &&
+        previous.phases[previous.phaseIndex].type === "focus" &&
         (state.status === "ready" || state.status === "completed")) sound.play();
-    const storageError = state === snapshot.state
-      ? snapshot.storageError
-      : !persistTransition(snapshot.state, state, subject, now);
-    publish(state, now, storageError);
+    applyTransition(previous, state, now, subject, snapshot.storageError);
   }
 
   function updateClock() {
@@ -142,8 +163,7 @@ export function createStudyLoopStore(config?: LoopConfig, sound = createCompleti
         const previous = preferences && (!saved.state || saved.state.status === "idle")
           ? createInitialState(nextConfig) : saved.state ?? initialState;
         session = saved.session ?? null;
-        const state = tick(previous, now);
-        publish(state, now, state === previous ? saved.storageError : !persistTransition(previous, state, null, now));
+        applyTransition(previous, tick(previous, now), now, null, saved.storageError);
       }
     }
     return () => {

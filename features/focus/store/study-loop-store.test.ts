@@ -256,4 +256,72 @@ describe("Study Loop store", () => {
     expect(store.getSnapshot()).toMatchObject({ storageError: false, state: { status: "running" } });
     leave();
   });
+  const automatic = { focusMinutes: 50, breakMinutes: 10, repetitions: 2, sound: false, autoAdvance: true };
+  const minute = 60_000;
+  const art = { id: "art", name: "Art" };
+
+  it("continues from the original deadline, preserves the subject and stops at loop end", () => {
+    const store = createStudyLoopStore();
+    const leave = store.subscribe(vi.fn());
+    store.updateSettings(automatic);
+    store.start(art);
+    vi.setSystemTime(52 * minute);
+    store.refresh();
+    expect(store.getSnapshot()).toMatchObject({
+      remainingMs: 8 * minute, state: { status: "running", phaseIndex: 1, deadline: 60 * minute },
+    });
+    leave();
+
+    vi.setSystemTime(61 * minute);
+    const restored = createStudyLoopStore();
+    const stop = restored.subscribe(vi.fn());
+    expect(restored.getSnapshot()).toMatchObject({
+      remainingMs: 49 * minute, state: { status: "running", phaseIndex: 2 }, session: { subject: art },
+    });
+    vi.setSystemTime(110 * minute);
+    restored.refresh();
+    expect(restored.getSnapshot().state.status).toBe("completed");
+    expect(readHistory()).toMatchObject({
+      sessions: [{ subject: art, completedAt: 110 * minute }, { subject: art, completedAt: 50 * minute }],
+      loopEnds: [110 * minute],
+    });
+    expect(vi.getTimerCount()).toBe(0);
+    stop();
+  });
+
+  it("catches up a scheduled loop once after a long absence", () => {
+    const store = createStudyLoopStore();
+    const leave = store.subscribe(vi.fn());
+    store.updateSettings(automatic);
+    store.startPlanned("p", art, 3, [
+      { type: "focus", duration: minute }, { type: "break", duration: minute }, { type: "focus", duration: minute },
+    ]);
+    leave();
+    vi.setSystemTime(4 * minute);
+    const restored = createStudyLoopStore();
+    const stop = restored.subscribe(vi.fn());
+    restored.refresh();
+    expect(restored.getSnapshot().state.status).toBe("completed");
+    const history = readHistory()!;
+    expect(history.sessions.map(item => item.plannedSessionId)).toEqual(["p", undefined]);
+    expect(history.sessions.map(item => item.completedAt)).toEqual([3 * minute, minute]);
+    expect(history.loopEnds).toEqual([]);
+    stop();
+  });
+
+  it("waits after manual selection and respects disabling auto-advance mid-loop", () => {
+    const store = createStudyLoopStore();
+    const leave = store.subscribe(vi.fn());
+    store.updateSettings(automatic);
+    store.start(art);
+    store.selectPhase(1);
+    expect(store.getSnapshot().state.status).toBe("ready");
+    store.start();
+    store.updateSettings({ ...automatic, autoAdvance: false });
+    vi.setSystemTime(10 * minute);
+    store.refresh();
+    expect(store.getSnapshot().state).toMatchObject({ status: "ready", phaseIndex: 2 });
+    expect(readHistory()?.sessions).toEqual([]);
+    leave();
+  });
 });
