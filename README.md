@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PLōS
 
-## Getting Started
+**Paper Learning Operating System · Learning in balance.**
 
-First, run the development server:
+PLōS 是一套以本機儲存為主的個人學習系統。從今天要讀的科目開始，安排專注與休息、複習記憶卡，再回顧一週的學習紀錄。使用時不需要帳號。
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+[下載已發布版本](https://github.com/Paper1988/PLoS/releases/latest) · [查看所有版本](https://github.com/Paper1988/PLoS/releases)
+
+## 安裝與版本
+
+在 Apple Silicon Mac 下載對應的 `.dmg`，開啟後把 PLOS 拖到「應用程式」。請先閱讀該版本的簽章與公證說明。若有附上 `SHA256SUMS.txt`，可將它與安裝檔放在同一目錄，執行 `shasum -a 256 -c SHA256SUMS.txt` 核對檔案。
+
+**v0.2.0** 新增選單列計時器、浮動視窗、背景執行與桌面通知，也支援翻卡複習與 CSV 批次匯入。
+
+## 第一次使用
+
+1. 在 **Subjects** 新增科目，設定每日目標分鐘數，也可以加入複習卡。
+2. 在 **Planner** 選擇日期、時間和總長度，依需要採用建議的專注與休息分段。
+3. 在 **Today** 從排程開始專注，或在 **Focus** 選擇科目直接開始。完成整個排程後，Today 會自動標示完成。
+4. 預設一輪有四段 50 分鐘專注，中間穿插三段 10 分鐘休息。每段結束後由你決定何時繼續。可在 **Settings** 調整下一輪的時長、次數及提示音。
+5. 回到 **Today** 複習到期卡片，依記憶程度安排下次複習。在 **Insights** 比較 7 天或 30 天的專注時間，點選日期查看科目分布。
+
+## 複習卡
+
+在 **Reviews** 或 **Subjects** 按 **Add card**，選科目並輸入題目和答案。點選卡片可翻到背面查看答案，再點一次即可翻回。瀏覽卡片不會改變複習排程。編輯只會改變題目與答案，保留下次複習日期與間隔，刪除前會再次確認。
+
+**Reviews** 可依科目、題目或答案搜尋。All、Due 和 Upcoming 用來篩選下方清單。上方七日圖表依照科目和搜尋條件統計，逾期卡片併入今天。
+
+在 **Today** 或 **Reviews** 按 **Start review**，從最早到期的卡片開始。按空白鍵顯示答案，再按 1（Forgot）、2（Remembered）或 3（Easy）評分。每次評分會立即儲存並安排下次複習。按 Esc 可提前結束，尚未評分的卡片會保留在待複習清單。
+
+### 從 CSV 建立卡片
+
+在 **Reviews** 或 **Subjects** 選 **Import CSV**，選擇要加入的科目和 UTF-8 CSV 檔案（上限 2 MB）。可參考 [CSV 範本](./review-cards.csv)。
+
+第一欄為題目、第二欄為答案，標題列可省略。也支援 `question,answer`、`front,back` 和 `題目,答案` 等標題。含有逗號或換行的內容請用雙引號包住，欄位內的雙引號要寫兩次。
+
+匯入前會預覽前 20 張新卡。缺漏資料、欄數不符或同科目內題目與答案都相同的卡片會略過。確認後，新卡會在今天到期，既有卡片與複習進度保持不變。
+
+## 桌面計時器
+
+| 操作 | 使用方式 |
+| --- | --- |
+| 選單列 | 點選 PLōS 或剩餘時間，可開啟主視窗、開始、暫停、繼續或確認下一階段。 |
+| 浮動視窗 | 在 Focus 按 **Floating timer**，或從選單列選 **Show floating timer**。拖曳時間調整位置，箭頭返回主視窗，× 隱藏浮窗。 |
+| 背景執行 | 關閉視窗會隱藏它，倒數繼續。從選單列選 **Quit PLōS** 才會退出。退出後不會發送通知，下次啟動會依儲存的截止時間恢復。 |
+| 通知 | 在 **Settings → Desktop notifications** 分別設定階段結束、排程前 5 分鐘、每日早上 9 點起的到期複習提醒。請在 macOS「系統設定 → 通知」允許 PLōS 發送通知。 |
+
+階段結束通知預設開啟，排程與複習提醒預設關閉。提醒使用電腦的本地時間，需保持應用程式執行。休眠期間可能延遲或錯過提醒。瀏覽器版使用頁面內的計時器。
+
+## 資料與備份
+
+資料保存在目前瀏覽器或桌面應用程式的 Local Storage。不同瀏覽器、裝置與桌面版各自儲存，不會自動同步。清除網站資料或移除應用程式資料之前，請先備份。
+
+- **Settings → Local backup → Export backup** 會產生未加密的 `.plos` 檔案。正在倒數的階段會在備份中暫停，現有倒數繼續執行。
+- **Import backup** 會先驗證檔案並顯示預覽。按 **Replace data and restore** 後會取代目前工作區的資料。請先關閉其他 PLōS 分頁並另存現有資料。
+
+## 本機開發
+
+使用 Node.js 22.12+ 或 24、package.json 指定的 pnpm 版本。桌面版另需 Rust stable（至少 1.92）及 [Tauri 2 平台開發工具](https://v2.tauri.app/start/prerequisites/)。macOS 需安裝 Xcode Command Line Tools。
+
+```sh
+git clone https://github.com/Paper1988/PLoS.git
+cd PLoS
+pnpm install --frozen-lockfile
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+網頁版預設在 http://localhost:3000 。開發桌面版時，先停掉單獨啟動的網頁伺服器，再執行 `pnpm tauri dev`，由 Tauri 啟動 Next.js。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 測試與建置
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+pnpm test
+pnpm exec tsc --noEmit
+pnpm exec eslint .
+pnpm build
+cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
+pnpm tauri build --bundles app,dmg
+```
 
-## Learn More
+最後一行適用於 macOS，會自動執行 `pnpm build:desktop` 並將安裝檔放在 `src-tauri/target/release/bundle/`。只有網頁版使用一般的 Next.js production build。
 
-To learn more about Next.js, take a look at the following resources:
+## 程式結構
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/(workspace)` 包含主工作區頁面，`app/floating` 是獨立的浮動視窗。
+- `features/focus/engine` 負責時間與階段轉換，`features/focus/store` 負責本機儲存、歷史紀錄及 React 訂閱。
+- `features/desktop` 連接計時器、排程及提醒。原生選單列依相同截止時間顯示倒數，浮動視窗透過事件操作主工作區。
+- `src-tauri/src` 包含 Rust 桌面程式、視窗生命週期與原生備份對話框。
