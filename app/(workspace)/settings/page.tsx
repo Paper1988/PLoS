@@ -7,6 +7,8 @@ import { flushStorage } from "@/lib/storage";
 import { useStudyLoopContext } from "@/features/focus/providers/study-loop-provider";
 import { MAX_MINUTES, MAX_SESSIONS } from "@/features/focus/storage/timer-settings";
 
+const savedDuration = 2500;
+
 const alerts = [
   ["timerNotifications", "When focus or break time ends"],
   ["planNotifications", "5 minutes before a planned session"],
@@ -21,11 +23,11 @@ const fields = [
 
 export default function SettingsPage() {
   const loop = useStudyLoopContext();
-  const [feedback, setFeedback] = useState<{ message: string; error: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{ id: number; message: string; error: boolean } | null>(null);
 
   useEffect(() => {
     if (!feedback || feedback.error) return;
-    const timeout = window.setTimeout(() => setFeedback(null), 2500);
+    const timeout = window.setTimeout(() => setFeedback(null), savedDuration);
     return () => window.clearTimeout(timeout);
   }, [feedback]);
 
@@ -41,9 +43,11 @@ export default function SettingsPage() {
     });
     try {
       if (!error) await flushStorage();
-      setFeedback({ message: error ?? "Settings saved.", error: !!error });
+      setFeedback(previous => ({
+        id: (previous?.id ?? 0) + 1, message: error ?? "Settings saved.", error: !!error,
+      }));
     } catch {
-      setFeedback({ message: "Settings could not be saved. Retry the pending changes.", error: true });
+      setFeedback({ id: 0, message: "Settings could not be saved. Retry the pending changes.", error: true });
     }
   }
 
@@ -93,7 +97,14 @@ export default function SettingsPage() {
           )}
           <div className="flex flex-wrap items-center gap-4">
             <button className="rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background">Save settings</button>
-            {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-sm form-error" : "text-sm text-muted"}>{feedback.message}</p>}
+            {feedback && (feedback.error ? (
+              <p role="alert" className="text-sm form-error">{feedback.message}</p>
+            ) : (
+              <p key={feedback.id} role="status" className="motion-saved text-sm text-muted"
+                style={{ animationDuration: `${savedDuration}ms` }}>
+                {feedback.message}
+              </p>
+            ))}
           </div>
         </form>
       ) : <p role="status">Loading timer settings…</p>}

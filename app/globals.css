@@ -99,6 +99,12 @@ input[type="checkbox"]:checked::before {
   from { opacity: 0; translate: 0 4px; }
 }
 
+@keyframes plos-saved {
+  from { opacity: 0; translate: 0 6px; }
+  10%, 90% { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 -3px; }
+}
+
 @keyframes plos-swap {
   from { opacity: 0.3; scale: 0.96; }
 }
@@ -152,6 +158,10 @@ input[type="checkbox"]:checked::before {
   main:not([data-tauri-drag-region]) > div:first-child,
   .motion-enter, [role="alert"], [role="status"], details[open] > :not(summary) {
     animation: plos-enter 180ms var(--ease-settle);
+  }
+
+  .motion-saved {
+    animation: plos-saved var(--ease-settle) both;
   }
 
   .motion-list > li {
