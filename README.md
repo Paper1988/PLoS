@@ -10,7 +10,15 @@ PLōS 是一套以本機儲存為主的個人學習系統。從今天要讀的�
 
 在 Apple Silicon Mac 下載對應的 `.dmg`，開啟後把 PLOS 拖到「應用程式」。請先閱讀該版本的簽章與公證說明。若有附上 `SHA256SUMS.txt`，可將它與安裝檔放在同一目錄，執行 `shasum -a 256 -c SHA256SUMS.txt` 核對檔案。
 
-**v0.3.0** 開發版改用 SQLite 儲存桌面資料。從舊版升級前，建議先匯出一份 `.plos` 備份，再從選單列選擇 **Quit PLōS** 完整退出舊版。
+**v0.3.0** 改用 SQLite 儲存桌面資料。從舊版升級前，建議先匯出一份 `.plos` 備份，再從選單列選擇 **Quit PLōS** 完整退出舊版。
+
+### 桌面版更新
+
+v0.2.1 及更早版本需要先手動安裝一次含更新器的版本。從 v0.3.0 起，Apple Silicon Mac 預設在啟動後和每隔六小時向 GitHub Releases 檢查更新。可到 **Settings → Updates** 手動檢查，或分別關閉自動檢查、背景下載和退出時安裝。檢查更新不會上傳學習資料。沒有網路時仍可照常學習。
+
+側邊欄顯示 **Update ready** 後，可選 **Restart to update**，或在下次完整退出時安裝。關閉主視窗只會隱藏程式。專注或休息正在倒數或暫停時，更新器都不會安裝或重啟。若此時自行退出，程式會正常儲存並退出，略過這次安裝。暫存下載檔只供當次執行使用。
+
+安裝前會等待寫入完成，驗證更新簽章與版本，並在資料夾中建立及檢查 `pre-update-原版本.db`。若備份失敗，安裝會停止。這是未加密的 SQLite 快照，無法用 Local backup 直接匯入。若更新後無法開啟資料，先完整退出並複製整個資料夾留存。使用相容的原版本時，將現有 `plos.db` 和同名的 journal、wal、shm 附檔移到別處，再複製快照為 `plos.db` 後開啟。快照不包含更新之後的變更。
 
 ## 第一次使用
 
@@ -91,6 +99,22 @@ pnpm tauri build --bundles app,dmg
 ```
 
 最後一行適用於 macOS，會自動執行 `pnpm build:desktop` 並將安裝檔放在 `src-tauri/target/release/bundle/`。只有網頁版使用一般的 Next.js production build。
+
+### 準備 macOS 更新
+
+正式版使用 `src-tauri/tauri.macos.conf.json` 中的公鑰與 GitHub 最新正式版的 `latest.json`。請離線備份配對私鑰，勿放進儲存庫。更新簽章和 Apple Developer ID 簽章、公證分開處理。
+
+在 Apple Silicon Mac 上，可指定本機金鑰路徑執行以下命令。若使用有密碼的金鑰，需另提供 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
+
+```sh
+TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/plos-updater.key" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
+  pnpm tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
+node scripts/update-manifest.mjs
+```
+
+腳本會核對公鑰、更新包簽章與版本，產出 `latest.json` 和 `SHA256SUMS.txt`。可透過 `RELEASE_NOTES` 加入純文字更新說明。將兩個檔案、DMG、`PLOS.app.tar.gz` 及 `PLOS.app.tar.gz.sig` 一起放到對應的 GitHub Release。
+
+若使用 GitHub Actions，需先安全設定 `TAURI_SIGNING_PRIVATE_KEY` 儲存庫密鑰（私鑰內容）及適用的密碼，並將儲存庫變數 `MACOS_RELEASE_DRAFT` 設為 `true`。推送版本標籤後，macOS 工作流程會測試、建置並建立草稿。核對附件與安裝結果後再公開為最新正式版。
 
 ## 程式結構
 

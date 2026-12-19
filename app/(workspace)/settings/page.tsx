@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { UpdatePanel } from "@/features/desktop/update-panel";
 import { BackupPanel } from "@/features/backup/backup-panel";
 import { flushStorage } from "@/lib/storage";
 import { useStudyLoopContext } from "@/features/focus/providers/study-loop-provider";
@@ -96,6 +97,7 @@ export default function SettingsPage() {
           </div>
         </form>
       ) : <p role="status">Loading timer settings…</p>}
+      <UpdatePanel />
       <BackupPanel />
     </div>
   );

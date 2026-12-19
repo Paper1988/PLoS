@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { connectUpdates } from "../../desktop/updates";
 import { connectDesktop } from "../../desktop/bridge";
 import { useSubjects } from "../../subjects/hooks/use-subjects";
 import type { LoopConfig } from "../engine";
@@ -20,6 +21,9 @@ export function useStudyLoop(config?: LoopConfig) {
   useEffect(() => {
     if (isTauri()) return connectDesktop(store, selected);
   }, [store, selected]);
+  useEffect(() => {
+    if (snapshot.isHydrated && isTauri()) return connectUpdates(() => store.getSnapshot().state.status);
+  }, [snapshot.isHydrated, store]);
   const { state } = snapshot;
   const currentPhase = state.phases[state.phaseIndex];
 

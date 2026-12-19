@@ -1,0 +1,56 @@
+name: macOS release draft
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'Paper1988/PLoS' && vars.MACOS_RELEASE_DRAFT == 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test && pnpm exec tsc --noEmit && pnpm exec eslint .
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build signed Apple Silicon bundle
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          test "$(uname -m)" = arm64
+          test -n "$TAURI_SIGNING_PRIVATE_KEY"
+          pnpm tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
+      - run: node scripts/update-manifest.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            src-tauri/target/release/bundle/macos/PLOS.app.tar.gz*
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/latest.json
+            src-tauri/target/release/bundle/SHA256SUMS.txt
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+      - name: Create draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --draft --generate-notes --title "PLōS $GITHUB_REF_NAME" \
+            macos/PLOS.app.tar.gz macos/PLOS.app.tar.gz.sig dmg/*.dmg latest.json SHA256SUMS.txt

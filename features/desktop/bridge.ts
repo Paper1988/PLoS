@@ -1,3 +1,4 @@
+import { updates } from "./updates";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { sendNotification } from "@tauri-apps/plugin-notification";
@@ -27,7 +28,7 @@ export function controlTimer(store: Store, expected: LoopStatus | "tick", select
 export function connectDesktop(store: Store, selected?: SessionSubject) {
   let closed = false;
   const listening = listen<LoopStatus | "tick">("timer-control", ({ payload }) => {
-    if (!closed) controlTimer(store, payload, selected);
+    if (!closed && updates.getSnapshot().phase !== "installing") controlTimer(store, payload, selected);
   });
   let previous: ReturnType<Store["getSnapshot"]> | undefined;
   let alarm: ReturnType<typeof setTimeout> | undefined;

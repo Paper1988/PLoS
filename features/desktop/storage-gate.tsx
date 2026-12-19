@@ -1,5 +1,6 @@
 "use client";
 
+import { updates } from "./updates";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState, type ReactNode } from "react";
@@ -29,6 +30,7 @@ async function initialize() {
   applyTheme(store.getItem(appearanceKey));
   await listen("storage-quit", async () => {
     try {
+      if (await updates.install(false)) return;
       await store.flush();
       if (!store.dirty) await invoke("storage_guard", { enabled: false });
     } catch {

@@ -2,13 +2,26 @@ mod backup;
 mod cards;
 mod desktop;
 mod storage;
+#[cfg(target_os = "macos")]
+mod updates;
 use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .manage(updates::Pending::default())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .manage(storage::QuitGuard::default())
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "macos")]
+            updates::update_check,
+            #[cfg(target_os = "macos")]
+            updates::update_download,
+            #[cfg(target_os = "macos")]
+            updates::update_install,
             storage::storage_open,
             storage::storage_apply,
             storage::storage_theme,

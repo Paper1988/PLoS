@@ -19,7 +19,7 @@ pub struct Snapshot {
     entries: Records,
 }
 
-fn directory(window: &WebviewWindow) -> Result<PathBuf> {
+pub(crate) fn directory(window: &WebviewWindow) -> Result<PathBuf> {
     let root = window
         .app_handle()
         .path()
@@ -32,7 +32,7 @@ fn directory(window: &WebviewWindow) -> Result<PathBuf> {
     })
 }
 
-fn main_only(window: &WebviewWindow) -> Result<()> {
+pub(crate) fn main_only(window: &WebviewWindow) -> Result<()> {
     if window.label() != "main" {
         return Err("workspace-only".into());
     }
@@ -235,6 +235,53 @@ pub async fn storage_theme(window: WebviewWindow) -> Result<Option<String>> {
         .map_err(db_error)
 }
 
+// Keep the write lock through replacement so a second process cannot change
+// the timer between verifying the backup and installing the signed bundle.
+#[cfg(target_os = "macos")]
+pub(crate) fn with_update_backup<T>(dir: &Path, install: impl FnOnce() -> Result<T>) -> Result<T> {
+    let mut conn = connect(dir, false)?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(db_error)?;
+    if version(&tx)? != 1 {
+        return Err("schema".into());
+    }
+    let current = read_snapshot(&tx)?;
+    if let Some(raw) = current.entries.get("plos:study-loop") {
+        let timer: serde_json::Value = serde_json::from_str(raw).map_err(|_| "timer")?;
+        if !matches!(
+            timer["state"]["status"].as_str(),
+            Some("idle" | "ready" | "completed")
+        ) {
+            return Err("timer".into());
+        }
+    }
+    let temp = tempfile::NamedTempFile::new_in(dir).map_err(|_| "backup")?;
+    // A separate reader sees the committed snapshot under our RESERVED lock.
+    connect(dir, false)?
+        .execute("VACUUM INTO ?1", [temp.path().to_str().ok_or("path")?])
+        .map_err(db_error)?;
+    {
+        let copy = Connection::open_with_flags(temp.path(), OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(db_error)?;
+        let check: String = copy
+            .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+            .map_err(db_error)?;
+        let saved = read_snapshot(&copy)?;
+        if check != "ok"
+            || version(&copy)? != 1
+            || saved.revision != current.revision
+            || saved.entries != current.entries
+        {
+            return Err("backup".into());
+        }
+    }
+    temp.as_file().sync_all().map_err(|_| "backup")?;
+    temp.persist(dir.join(format!("pre-update-{}.db", env!("CARGO_PKG_VERSION"))))
+        .map_err(|_| "backup")?;
+    install()
+}
+
 #[derive(Default)]
 pub struct QuitGuard(pub AtomicBool);
 
@@ -255,6 +302,44 @@ pub fn storage_guard(window: WebviewWindow, enabled: bool) -> Result<()> {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn update_requires_a_verified_snapshot_and_an_inactive_timer() {
+        let dir = tempdir().unwrap();
+        let path = dir.path();
+        let initial = open(path, Some(fixture())).unwrap().unwrap();
+        with_update_backup(path, || Ok(())).unwrap();
+        let file = path.join(format!("pre-update-{}.db", env!("CARGO_PKG_VERSION")));
+        assert_eq!(
+            read_snapshot(&Connection::open(&file).unwrap())
+                .unwrap()
+                .entries,
+            fixture()
+        );
+        let mut revision = initial.revision;
+        for status in ["running", "paused"] {
+            let value = serde_json::json!({"state":{"status":status}}).to_string();
+            apply(
+                path,
+                &revision,
+                status,
+                Changes::from([("plos:study-loop".into(), Some(value))]),
+            )
+            .unwrap();
+            revision = status.into();
+            assert_eq!(
+                with_update_backup::<()>(path, || panic!()).unwrap_err(),
+                "timer"
+            );
+        }
+        assert_eq!(
+            read_snapshot(&Connection::open(file).unwrap())
+                .unwrap()
+                .entries,
+            fixture()
+        );
+    }
 
     fn fixture() -> Records {
         Records::from([
