@@ -19,6 +19,11 @@ export function SubjectManager() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const pending = subjects?.find(subject => subject.id === deleteId);
+  const cards = pending?.reviews?.length ?? 0;
 
   function resetForm() {
     setEditing(null);
@@ -46,14 +51,21 @@ export function SubjectManager() {
     input.current?.focus();
   }
 
-  function remove(subject: Subject) {
-    const messageText = subject.reviews?.length
-      ? `Delete “${subject.name}” and its ${subject.reviews.length} review items?`
-      : `Delete “${subject.name}”?`;
-    if (!window.confirm(messageText)) return;
-    const message = changeSubject({ type: "delete", id: subject.id });
-    setError(message);
-    if (!message && editing === subject.id) resetForm();
+  function requestDelete(subject: Subject) {
+    setDeleteId(subject.id);
+    setDeleteError(null);
+    dialog.current?.showModal();
+  }
+
+  function confirmDelete() {
+    if (!pending) return;
+    const message = changeSubject({ type: "delete", id: pending.id });
+    if (message) {
+      setDeleteError(message);
+      return;
+    }
+    dialog.current?.close();
+    if (editing === pending.id) resetForm();
   }
 
   return (
@@ -105,13 +117,32 @@ export function SubjectManager() {
                 <button type="button" aria-label={`Edit ${subject.name}`} onClick={() => edit(subject)} className={iconButton}>
                   <Pencil size={16} />
                 </button>
-                <button type="button" aria-label={`Delete ${subject.name}`} onClick={() => remove(subject)} className={iconButton}>
+                <button type="button" aria-label={`Delete ${subject.name}`} onClick={() => requestDelete(subject)} className={iconButton}>
                   <Trash2 size={16} />
                 </button>
               </li>
             ))}
           </ul>
         )}
+
+      <dialog ref={dialog} aria-labelledby="subject-delete-title" aria-describedby="subject-delete-description"
+        onClose={() => setDeleteId(null)}
+        className="fixed inset-0 m-auto max-h-[90dvh] w-[min(26rem,calc(100%-2rem))] overflow-auto rounded-2xl border border-border bg-surface p-6 text-foreground shadow-xl backdrop:bg-black/40">
+        <h3 id="subject-delete-title" className="text-xl font-medium">Delete subject?</h3>
+        <p id="subject-delete-description" className="mt-3 wrap-anywhere text-sm leading-6 text-muted">
+          {pending ? <>This will permanently delete <strong className="font-medium text-foreground">“{pending.name}”</strong>
+            {cards > 0 && ` and its ${cards} review ${cards === 1 ? "card" : "cards"}`}.</>
+            : "This subject is no longer available."}
+        </p>
+        {deleteError && <p role="alert" className="mt-3 text-sm form-error">{deleteError}</p>}
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" className="rounded-lg px-3 text-sm" onClick={() => dialog.current?.close()}>Cancel</button>
+          <button type="button" disabled={!pending} onClick={confirmDelete}
+            className="rounded-xl bg-foreground px-4 py-2.5 text-sm font-medium text-background hover:opacity-85 disabled:opacity-40">
+            Delete subject
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }
